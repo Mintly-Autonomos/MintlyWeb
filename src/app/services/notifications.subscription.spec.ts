@@ -3,7 +3,9 @@ import { signal } from '@angular/core';
 import { computeSubscriptionState } from 'mintly-lib';
 import { AuthService } from './auth.service';
 import { CardapioService } from './cardapio.service';
+import { FluxoCaixaService } from './fluxo-caixa.service';
 import { NotificationsService } from './notifications.service';
+import { RestauranteService } from './restaurante.service';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -21,6 +23,8 @@ describe('NotificationsService — aviso de assinatura', () => {
           useValue: { subscriptionState: () => computeSubscriptionState(endsAt) },
         },
         { provide: CardapioService, useValue: { alertas, refreshAlertas: vi.fn(), keepPrice } },
+        { provide: RestauranteService, useValue: { profile: signal(null), refresh: vi.fn() } },
+        { provide: FluxoCaixaService, useValue: { fetchReport: vi.fn() } },
       ],
     });
     return TestBed.inject(NotificationsService);

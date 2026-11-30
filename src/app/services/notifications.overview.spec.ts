@@ -3,7 +3,9 @@ import { signal } from '@angular/core';
 import { computeSubscriptionState } from 'mintly-lib';
 import { AuthService } from './auth.service';
 import { CardapioService } from './cardapio.service';
+import { FluxoCaixaService } from './fluxo-caixa.service';
 import { NotificationsService } from './notifications.service';
+import { RestauranteService } from './restaurante.service';
 
 describe('NotificationsService: lembrete de "O que fazer primeiro"', () => {
   function create(): NotificationsService {
@@ -17,6 +19,8 @@ describe('NotificationsService: lembrete de "O que fazer primeiro"', () => {
           provide: CardapioService,
           useValue: { alertas: signal([]), refreshAlertas: vi.fn(), keepPrice: vi.fn() },
         },
+        { provide: RestauranteService, useValue: { profile: signal(null), refresh: vi.fn() } },
+        { provide: FluxoCaixaService, useValue: { fetchReport: vi.fn() } },
       ],
     });
     return TestBed.inject(NotificationsService);
