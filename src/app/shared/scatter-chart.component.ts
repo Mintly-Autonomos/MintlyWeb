@@ -34,6 +34,15 @@ export interface ScatterPoint {
   rotulo?: boolean;
 }
 
+/** Nome de um prato no gráfico; `guia` liga ao ponto o nome que precisou se afastar. */
+interface Rotulo {
+  x: number;
+  y: number;
+  anchor: 'start' | 'end' | 'middle';
+  texto: string;
+  guia: { x1: number; y1: number; x2: number; y2: number } | null;
+}
+
 /** Retângulo ocupado por um rótulo no gráfico. */
 interface Caixa {
   x1: number;
@@ -280,6 +289,18 @@ const M = { top: 18, right: 24, bottom: 44, left: 64 };
                 }
               </g>
               @if (rotulos().get(p.id); as r) {
+                @if (r.guia; as g) {
+                  <line
+                    [attr.x1]="g.x1"
+                    [attr.y1]="g.y1"
+                    [attr.x2]="g.x2"
+                    [attr.y2]="g.y2"
+                    stroke="var(--muted-foreground)"
+                    stroke-width="1"
+                    stroke-opacity="0.6"
+                    class="pointer-events-none"
+                  />
+                }
                 <text
                   [attr.x]="r.x"
                   [attr.y]="r.y"
@@ -288,6 +309,7 @@ const M = { top: 18, right: 24, bottom: 44, left: 64 };
                   fill="var(--foreground)"
                   class="pointer-events-none select-none"
                   data-testid="rotulo-prato"
+                  [attr.data-prato]="p.id"
                 >
                   {{ r.texto }}
                 </text>
@@ -453,16 +475,13 @@ export class ScatterChartComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Onde vai o nome de cada prato (problemas 23/11, item 24, e o reteste: todo prato com nome). O rótulo tenta, nesta
-   * ordem, à direita e à esquerda do ponto, na altura dele e até dois degraus acima ou abaixo, e fica no primeiro
-   * lugar livre (sem encostar em outro nome nem sair da área do gráfico). Sem lugar livre, fica onde encosta menos:
-   * nunca some. Antes, "Combo 20 peças" saía cortado e o Uramaki ficava sem nome.
+   * Onde vai o nome de cada prato. Testa os lugares em volta do PRÓPRIO ponto, do mais perto para o mais longe, e fica
+   * com o de menor custo: encostar em outro nome, cobrir o ponto de outro prato ou ficar mais perto de outro ponto do
+   * que do seu custam caro (reteste 30/11: "Sashimi" caía em cima do ponto do Uramaki e parecia o nome dele). Nome que
+   * precisou se afastar ganha uma linha fina até o ponto (`guia`). Nenhum nome some nem sai da área do gráfico.
    */
-  protected rotulos(): Map<
-    string,
-    { x: number; y: number; anchor: 'start' | 'end'; texto: string }
-  > {
-    const out = new Map<string, { x: number; y: number; anchor: 'start' | 'end'; texto: string }>();
+  protected rotulos(): Map<string, Rotulo> {
+    const out = new Map<string, Rotulo>();
     const caixas: Caixa[] = [];
     const larguraLetra = 5.9;
     const altura = 12;
@@ -470,56 +489,59 @@ export class ScatterChartComponent implements OnInit, OnDestroy {
     const dir = this.w() - M.right + 4;
     const topo = M.top - 6;
     const base = this.h() - M.bottom + 4;
-    const sobreposicao = (box: Caixa) =>
-      caixas.reduce(
-        (soma, c) =>
-          soma +
-          Math.max(0, Math.min(c.x2, box.x2) - Math.max(c.x1, box.x1)) *
-            Math.max(0, Math.min(c.y2, box.y2) - Math.max(c.y1, box.y1)),
-        0,
-      );
-    const ordem = [...this.points].filter((p) => p.rotulo).sort((a, b) => b.x * b.y - a.x * a.y);
+    const pontos = this.points.map((p) => ({
+      id: p.id,
+      x: this.px(p.x),
+      y: this.py(p.y),
+      r: 8 * (p.escala ?? 1) + 1,
+    }));
+    const area = (c: Caixa, d: Caixa) =>
+      Math.max(0, Math.min(c.x2, d.x2) - Math.max(c.x1, d.x1)) *
+      Math.max(0, Math.min(c.y2, d.y2) - Math.max(c.y1, d.y1));
+    const distancia = (c: Caixa, q: { x: number; y: number }) =>
+      Math.hypot(Math.max(c.x1 - q.x, 0, q.x - c.x2), Math.max(c.y1 - q.y, 0, q.y - c.y2));
+    const ordem = [...this.points].filter((p) => p.rotulo).sort((p, q) => q.x * q.y - p.x * p.y);
     for (const p of ordem) {
       const texto = p.nome.length > 18 ? p.nome.slice(0, 17) + '…' : p.nome;
       const larg = texto.length * larguraLetra;
+      const eu = pontos.find((q) => q.id === p.id)!;
       const raio = 9 * (p.escala ?? 1) + 4;
-      const cx = this.px(p.x);
-      const cy = this.py(p.y) + 4;
-      let melhor: {
-        box: Caixa;
-        x: number;
-        y: number;
-        anchor: 'start' | 'end';
-        custo: number;
-      } | null = null;
-      for (const lado of ['start', 'end'] as const) {
-        const x = lado === 'start' ? cx + raio : cx - raio;
-        const x1 = lado === 'start' ? x : x - larg;
-        const x2 = lado === 'start' ? x + larg : x;
-        if (x1 < esq || x2 > dir) continue;
-        for (const dy of [0, -altura, altura, -2 * altura, 2 * altura]) {
-          const y = cy + dy;
-          const box = { x1, x2, y1: y - altura + 2, y2: y + 2 };
+      let melhor: { r: Rotulo; box: Caixa; custo: number } | null = null;
+      for (const dy of [0, -14, 14, -28, 28, -42, 42]) {
+        for (const anchor of ['start', 'end', 'middle'] as const) {
+          // Centrado só acima ou abaixo do ponto: na altura dele cobriria o próprio ponto.
+          if (anchor === 'middle' && Math.abs(dy) < 14) continue;
+          const desvio = anchor === 'middle' ? Math.sign(dy) * (raio - 9) : 0;
+          const bruto =
+            anchor === 'start'
+              ? eu.x + raio
+              : anchor === 'end'
+                ? eu.x - raio - larg
+                : eu.x - larg / 2;
+          const x1 = Math.min(Math.max(bruto, esq), dir - larg);
+          // Empurrado pela borda: na altura do ponto cobriria o próprio ponto, então só vale acima ou abaixo.
+          if (x1 !== bruto && Math.abs(dy) < 14) continue;
+          const y = eu.y + 4 + dy + desvio;
+          const box = { x1, x2: x1 + larg, y1: y - altura + 2, y2: y + 2 };
           if (box.y1 < topo || box.y2 > base) continue;
-          const custo = sobreposicao(box);
-          if (!melhor || custo < melhor.custo) melhor = { box, x, y, anchor: lado, custo };
-          if (custo === 0) break;
+          let custo = Math.abs(dy) * 1.5 + (anchor === 'end' ? 2 : anchor === 'middle' ? 4 : 0);
+          for (const c of caixas) custo += area(c, box) * 4;
+          const meu = distancia(box, eu);
+          for (const q of pontos) {
+            if (q.id === p.id) continue;
+            custo += area({ x1: q.x - q.r, x2: q.x + q.r, y1: q.y - q.r, y2: q.y + q.r }, box) * 6;
+            if (distancia(box, q) < meu) custo += 60;
+          }
+          if (melhor && custo >= melhor.custo) continue;
+          const x = anchor === 'start' ? x1 : anchor === 'end' ? x1 + larg : x1 + larg / 2;
+          const perto = { x: Math.min(Math.max(eu.x, x1), x1 + larg), y: dy < 0 ? box.y2 : box.y1 };
+          const guia = Math.abs(dy) >= 28 ? { x1: eu.x, y1: eu.y, x2: perto.x, y2: perto.y } : null;
+          melhor = { r: { x, y, anchor, texto, guia }, box, custo };
         }
-        if (melhor?.custo === 0) break;
       }
-      if (!melhor) {
-        // Nem à direita nem à esquerda cabe inteiro (gráfico estreito): encosta na borda que fica mais perto.
-        const x = Math.min(Math.max(cx + raio, esq), dir - larg);
-        melhor = {
-          box: { x1: x, x2: x + larg, y1: cy - altura + 2, y2: cy + 2 },
-          x,
-          y: cy,
-          anchor: 'start',
-          custo: 0,
-        };
-      }
+      if (!melhor) continue;
       caixas.push(melhor.box);
-      out.set(p.id, { x: melhor.x, y: melhor.y, anchor: melhor.anchor, texto });
+      out.set(p.id, melhor.r);
     }
     return out;
   }
