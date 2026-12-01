@@ -3,6 +3,7 @@ import { CardapioService } from './cardapio.service';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { environment } from '../../environments/environment';
+import { localISODate } from '../shared/format';
 import { AuthService } from './auth.service';
 import { CategoriasService } from './categorias.service';
 import { MintlyClientService } from './mintly-client.service';
@@ -10,7 +11,7 @@ import { MovimentacoesService } from './movimentacoes.service';
 import { ReceitasService } from './receitas.service';
 
 const flags = environment as { useMocks: boolean };
-const hojeIso = () => new Date().toISOString().slice(0, 10);
+const hojeIso = () => localISODate();
 
 describe('ReceitasService: empréstimo e aporte (Não operacional) não são venda', () => {
   it('fica de fora da tendência e do total da Receitas', async () => {
