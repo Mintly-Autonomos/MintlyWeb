@@ -160,12 +160,12 @@ describe('AuthService — assinatura', () => {
       expect(localStorage.getItem('mintly-subscription-tier')).toBeNull();
     });
 
-    it('conta com data mas sem tipo (liberada à mão) é Básico', async () => {
+    it('conta com data mas sem tipo (liberada à mão) é Basic', async () => {
       auth.setSubscriptionEndsAt(new Date(Date.now() + 9 * DAY).toISOString());
       expect(auth.subscriptionState().tier).toBe('basic');
     });
 
-    it('402 com assinatura Pro ativa mantém o tipo Pro no estado vencido', () => {
+    it('402 com assinatura Premium ativa mantém o tipo Premium no estado vencido', () => {
       vi.spyOn(router, 'navigate').mockResolvedValue(true);
       auth.setSubscriptionEndsAt(new Date(Date.now() + 5 * DAY).toISOString(), 'pro');
       auth.onApiError({ status: 402, code: 'SUBSCRIPTION-0001' });

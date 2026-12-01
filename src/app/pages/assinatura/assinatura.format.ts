@@ -20,12 +20,12 @@ export function employeesLimitText(tier: SubscriptionTier): string {
 }
 
 /**
- * O que cada tipo oferece. O diferencial do Pro é a análise aprimorada por IA; o Básico traz as análises
+ * O que cada tipo oferece. O diferencial do Premium é a análise aprimorada por IA; o Basic traz as análises
  * calculadas pelo sistema. Os dois dizem quantos funcionários podem ter acesso.
  */
 export function tierBlurb(tier: SubscriptionTier): string {
   return tier === 'pro'
-    ? `Tudo do Básico, com as análises do Mintly aprimoradas por IA e recomendações para cada prato do cardápio: subir o preço, reposicionar ou tirar. ${employeesLimitText(tier)}`
+    ? `Tudo do Basic, com as análises do Mintly aprimoradas por IA e recomendações para cada prato do cardápio: subir o preço, reposicionar ou tirar. ${employeesLimitText(tier)}`
     : `Todas as telas e relatórios do Mintly, com as análises calculadas pelo sistema. ${employeesLimitText(tier)}`;
 }
 
@@ -48,7 +48,7 @@ export function tierChangeNotice(
       `Mudar de plano não dá desconto nem crédito: o tempo que ainda resta do ${from} (até ${fmtEndsAt(state.endsAt)}) ` +
       `é descartado, e o ${to} começa a contar hoje, não quando o ${from} terminaria.` +
       (downgrade
-        ? ` Você perde os recursos do Pro a partir do pagamento. O ${to} permite até ${memberLimitForTier(selected)} funcionários ativos: ` +
+        ? ` Você perde os recursos do Premium a partir do pagamento. O ${to} permite até ${memberLimitForTier(selected)} funcionários ativos: ` +
           'se você tiver mais, os mais recentes ficam inativos (nada é apagado, e você reativa quem quiser quando houver vaga).'
         : ` Você passa a poder ter até ${memberLimitForTier(selected)} funcionários ativos.`),
   };

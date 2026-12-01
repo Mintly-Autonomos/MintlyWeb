@@ -259,7 +259,7 @@ describe('AiService', () => {
   });
 });
 
-describe('AiService: a IA é do plano Pro', () => {
+describe('AiService: a IA é do plano Premium', () => {
   let svc: AiService;
   let aiClient: Record<string, ReturnType<typeof vi.fn>>;
   const estado = signal<{ status: string; tier: string | null }>({
@@ -288,7 +288,7 @@ describe('AiService: a IA é do plano Pro', () => {
     svc = TestBed.inject(AiService);
   });
 
-  it('só está disponível com assinatura ativa do Pro', () => {
+  it('só está disponível com assinatura ativa do Premium', () => {
     estado.set({ status: 'active', tier: 'basic' });
     expect(svc.disponivel).toBe(false);
     estado.set({ status: 'expired', tier: 'pro' });
@@ -299,7 +299,7 @@ describe('AiService: a IA é do plano Pro', () => {
     expect(svc.disponivel).toBe(true);
   });
 
-  it('no Básico não chama a API: textos dos cards vêm vazios e o uso não é pedido', async () => {
+  it('no Basic não chama a API: textos dos cards vêm vazios e o uso não é pedido', async () => {
     estado.set({ status: 'active', tier: 'basic' });
     expect(await svc.textosInsights('overview', '2026-10')).toEqual([]);
     await svc.carregarUso();
@@ -308,15 +308,17 @@ describe('AiService: a IA é do plano Pro', () => {
     expect(svc.uso()).toBeNull();
   });
 
-  it('no Básico a sugestão de preço recusa sem chamar a API', async () => {
+  it('no Basic a sugestão de preço recusa sem chamar a API', async () => {
     estado.set({ status: 'active', tier: 'basic' });
-    await expect(svc.sugerirPreco()).rejects.toThrow('plano Pro');
+    await expect(svc.sugerirPreco()).rejects.toThrow('plano Premium');
     expect(aiClient['priceSuggestion']).not.toHaveBeenCalled();
   });
 
   it('um 403 da API (plano mudou com o app aberto) para de pedir textos dos cards', async () => {
     estado.set({ status: 'active', tier: 'pro' });
-    aiClient['insights'].mockRejectedValue({ response: { status: 403, data: { message: 'Pro' } } });
+    aiClient['insights'].mockRejectedValue({
+      response: { status: 403, data: { message: 'Premium' } },
+    });
     expect(await svc.textosInsights('overview')).toEqual([]);
     expect(await svc.textosInsights('overview')).toEqual([]);
     expect(aiClient['insights']).toHaveBeenCalledTimes(1);

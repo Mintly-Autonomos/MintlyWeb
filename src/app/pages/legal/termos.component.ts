@@ -30,7 +30,7 @@ export const TERMOS_SECOES: LegalSection[] = [
   {
     title: 'Assinatura e pagamento',
     paragraphs: [
-      'O Mintly funciona por assinatura. Depois de criar a conta, você escolhe o tipo de plano (Básico ou Pro) e o período (1, 3, 6 ou 12 meses) e faz o pagamento. O acesso é liberado quando o pagamento é aprovado e dura até o fim do período contratado.',
+      'O Mintly funciona por assinatura. Depois de criar a conta, você escolhe o tipo de plano (Basic ou Premium) e o período (1, 3, 6 ou 12 meses) e faz o pagamento. O acesso é liberado quando o pagamento é aprovado e dura até o fim do período contratado.',
       'Os valores e as condições de cada plano são mostrados na tela de assinatura, antes da confirmação. Planos mais longos têm desconto. A renovação automática, quando oferecida, só é ativada se você escolher essa opção e pode ser cancelada por você.',
       'Quando o período termina sem renovação, o acesso aos recursos é suspenso, mas os seus dados continuam guardados para que você possa voltar a assinar.',
     ],
@@ -57,7 +57,7 @@ export const TERMOS_SECOES: LegalSection[] = [
   {
     title: 'Inteligência artificial',
     paragraphs: [
-      'No plano Pro, o Mintly pode usar modelos de inteligência artificial de terceiros para reescrever textos de avisos e sugerir ajustes de preço de pratos. Para isso, enviamos ao provedor apenas os números e nomes necessários para a resposta, sem seus dados de acesso e sem dados pessoais de clientes.',
+      'No plano Premium, o Mintly pode usar modelos de inteligência artificial de terceiros para reescrever textos de avisos e sugerir ajustes de preço de pratos. Para isso, enviamos ao provedor apenas os números e nomes necessários para a resposta, sem seus dados de acesso e sem dados pessoais de clientes.',
       'Os textos gerados podem conter imprecisões. Confira sempre os valores antes de tomar uma decisão. Há um limite diário de uso por restaurante.',
     ],
   },

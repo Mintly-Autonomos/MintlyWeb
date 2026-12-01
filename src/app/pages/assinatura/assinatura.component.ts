@@ -336,7 +336,7 @@ export class AssinaturaComponent implements OnInit {
   private subscription = inject(SubscriptionService);
 
   protected selected = signal<SubscriptionPlanMonths>(DEFAULT_PLAN);
-  /** Tipo escolhido: começa no que a pessoa já tem (renovar) ou no Básico. Segue o estado assim que ele chega. */
+  /** Tipo escolhido: começa no que a pessoa já tem (renovar) ou no Basic. Segue o estado assim que ele chega. */
   protected selectedTier = signal<SubscriptionTier>(this.auth.subscriptionState().tier ?? 'basic');
   protected busy = signal(false);
   protected error = signal<string | null>(null);

@@ -82,7 +82,7 @@ describe('AssinaturaComponent', () => {
         '[aria-label="Período da assinatura"] [role="radio"]',
       ),
     );
-  /** Os tipos (Básico e Pro). */
+  /** Os tipos (Basic e Premium). */
   const tierCards = (f: { nativeElement: HTMLElement }) =>
     Array.from(
       el(f).querySelectorAll<HTMLButtonElement>('[aria-label="Tipo de assinatura"] [role="radio"]'),
@@ -116,26 +116,26 @@ describe('AssinaturaComponent', () => {
     const texts = radios(f).map((r) => norm(r.textContent));
     expect(texts).toHaveLength(4);
     expect(texts[0]).toContain('1 mês');
-    expect(texts[0]).toContain('R$ 149,90');
+    expect(texts[0]).toContain('R$ 199,00');
     expect(texts[0]).not.toContain('desconto');
     expect(texts[1]).toContain('3 meses');
     expect(texts[1]).toContain('5% de desconto');
-    expect(texts[1]).toContain('R$ 427,22');
+    expect(texts[1]).toContain('R$ 567,15');
     expect(texts[2]).toContain('10% de desconto');
-    expect(texts[2]).toContain('R$ 809,46');
+    expect(texts[2]).toContain('R$ 1.074,60');
     expect(texts[3]).toContain('15% de desconto');
-    expect(texts[3]).toContain('R$ 1.528,98');
+    expect(texts[3]).toContain('R$ 2.029,80');
   });
 
   it('mostra o preço por mês e quanto se economiza', async () => {
     const f = await render();
     const three = norm(radios(f)[1].textContent);
-    expect(three).toContain('R$ 142,41 por mês');
+    expect(three).toContain('R$ 189,05 por mês');
     expect(three).toContain('90 dias de acesso');
     expect(norm(radios(f)[0].textContent)).toContain('30 dias de acesso');
     expect(norm(radios(f)[2].textContent)).toContain('180 dias de acesso');
     expect(norm(radios(f)[3].textContent)).toContain('365 dias de acesso');
-    expect(three).toContain('você economiza R$ 22,48');
+    expect(three).toContain('você economiza R$ 29,85');
   });
 
   it('o plano de 3 meses já vem marcado e o botão mostra o valor a pagar', async () => {
@@ -146,7 +146,7 @@ describe('AssinaturaComponent', () => {
       'false',
       'false',
     ]);
-    expect(norm(payButton(f).textContent)).toContain('Pagar R$ 427,22');
+    expect(norm(payButton(f).textContent)).toContain('Pagar R$ 567,15');
   });
 
   it('trocar de plano muda a marcação e o valor do botão', async () => {
@@ -154,7 +154,7 @@ describe('AssinaturaComponent', () => {
     radios(f)[3].click();
     f.detectChanges();
     expect(radios(f)[3].getAttribute('aria-checked')).toBe('true');
-    expect(norm(payButton(f).textContent)).toContain('Pagar R$ 1.528,98');
+    expect(norm(payButton(f).textContent)).toContain('Pagar R$ 2.029,80');
   });
 
   it('pagar cria a cobrança do plano escolhido e vai para o endereço devolvido', async () => {
@@ -247,15 +247,15 @@ describe('AssinaturaComponent', () => {
     expect(radios(f)).toHaveLength(4);
   });
 
-  describe('tipos: Básico e Pro', () => {
-    it('mostra Básico e Pro com o valor mensal, e o diferencial do Pro (análises aprimoradas por IA)', async () => {
+  describe('tipos: Basic e Premium', () => {
+    it('mostra Basic e Premium com o valor mensal, e o diferencial do Premium (análises aprimoradas por IA)', async () => {
       const f = await render();
       const texts = tierCards(f).map((r) => norm(r.textContent));
       expect(texts).toHaveLength(2);
-      expect(texts[0]).toContain('Básico');
-      expect(texts[0]).toContain('R$ 149,90 por mês');
-      expect(texts[1]).toContain('Pro');
-      expect(texts[1]).toContain('R$ 229,90 por mês');
+      expect(texts[0]).toContain('Basic');
+      expect(texts[0]).toContain('R$ 199,00 por mês');
+      expect(texts[1]).toContain('Premium');
+      expect(texts[1]).toContain('R$ 279,00 por mês');
       expect(texts[1]).toContain('análises do Mintly aprimoradas por IA');
       expect(texts[1]).toContain('recomendações para cada prato do cardápio');
       expect(texts[0]).not.toContain('IA');
@@ -264,28 +264,28 @@ describe('AssinaturaComponent', () => {
       expect(texts[1]).toContain('Até 20 funcionários com acesso');
     });
 
-    it('sem assinatura começa no Básico', async () => {
+    it('sem assinatura começa no Basic', async () => {
       const f = await render();
       expect(tierCards(f).map((r) => r.getAttribute('aria-checked'))).toEqual(['true', 'false']);
     });
 
-    it('escolher o Pro troca os preços dos 4 períodos, com os mesmos descontos', async () => {
+    it('escolher o Premium troca os preços dos 4 períodos, com os mesmos descontos', async () => {
       const f = await render();
       tierCards(f)[1].click();
       f.detectChanges();
       const texts = radios(f).map((r) => norm(r.textContent));
       expect(texts).toHaveLength(4);
-      expect(texts[0]).toContain('R$ 229,90');
+      expect(texts[0]).toContain('R$ 279,00');
       expect(texts[1]).toContain('5% de desconto');
-      expect(texts[1]).toContain('R$ 655,22');
+      expect(texts[1]).toContain('R$ 795,15');
       expect(texts[2]).toContain('10% de desconto');
-      expect(texts[2]).toContain('R$ 1.241,46');
+      expect(texts[2]).toContain('R$ 1.506,60');
       expect(texts[3]).toContain('15% de desconto');
-      expect(texts[3]).toContain('R$ 2.344,98');
-      expect(norm(payButton(f).textContent)).toContain('Pagar R$ 655,22 · Pro');
+      expect(texts[3]).toContain('R$ 2.845,80');
+      expect(norm(payButton(f).textContent)).toContain('Pagar R$ 795,15 · Premium');
     });
 
-    it('pagar o Pro manda o tipo junto com o período', async () => {
+    it('pagar o Premium manda o tipo junto com o período', async () => {
       const f = await render();
       vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
       tierCards(f)[1].click();
@@ -297,7 +297,7 @@ describe('AssinaturaComponent', () => {
       expect(checkout).toHaveBeenCalledWith(1, 'pro', false);
     });
 
-    it('quem já tem o Pro abre no Pro, marcado como "Seu plano", sem aviso de troca', async () => {
+    it('quem já tem o Premium abre no Premium, marcado como "Seu plano", sem aviso de troca', async () => {
       endsAt = new Date(Date.now() + 20 * DAY).toISOString();
       tier = 'pro';
       const f = await render(ov('mock', endsAt, 'pro'));
@@ -305,33 +305,33 @@ describe('AssinaturaComponent', () => {
       expect(norm(tierCards(f)[1].textContent)).toContain('Seu plano');
       expect(norm(tierCards(f)[0].textContent)).not.toContain('Seu plano');
       expect(norm(el(f).textContent)).not.toContain('Você está mudando');
-      expect(norm(el(f).textContent)).toContain('Plano Pro ativo até');
+      expect(norm(el(f).textContent)).toContain('Plano Premium ativo até');
     });
 
-    it('UPGRADE (Básico → Pro) com tempo sobrando: avisa que não há crédito e que conta de hoje', async () => {
+    it('UPGRADE (Basic → Premium) com tempo sobrando: avisa que não há crédito e que conta de hoje', async () => {
       endsAt = new Date(Date.now() + 20 * DAY).toISOString();
       tier = 'basic';
       const f = await render(ov('mock', endsAt, 'basic'));
       tierCards(f)[1].click();
       f.detectChanges();
       const text = norm(el(f).textContent);
-      expect(text).toContain('Você está mudando do Básico para o Pro');
+      expect(text).toContain('Você está mudando do Basic para o Premium');
       expect(text).toContain('não dá desconto nem crédito');
-      expect(text).toContain('o Pro começa a contar hoje, não quando o Básico terminaria');
-      expect(text).not.toContain('Você perde os recursos do Pro');
+      expect(text).toContain('o Premium começa a contar hoje, não quando o Basic terminaria');
+      expect(text).not.toContain('Você perde os recursos do Premium');
     });
 
-    it('DOWNGRADE (Pro → Básico) com tempo sobrando: descreve a regra e avisa que perde os recursos do Pro', async () => {
+    it('DOWNGRADE (Premium → Basic) com tempo sobrando: descreve a regra e avisa que perde os recursos do Premium', async () => {
       endsAt = new Date(Date.now() + 20 * DAY).toISOString();
       tier = 'pro';
       const f = await render(ov('mock', endsAt, 'pro'));
       tierCards(f)[0].click();
       f.detectChanges();
       const text = norm(el(f).textContent);
-      expect(text).toContain('Você está mudando do Pro para o Básico');
+      expect(text).toContain('Você está mudando do Premium para o Basic');
       expect(text).toContain('não dá desconto nem crédito');
-      expect(text).toContain('o Básico começa a contar hoje, não quando o Pro terminaria');
-      expect(text).toContain('Você perde os recursos do Pro');
+      expect(text).toContain('o Basic começa a contar hoje, não quando o Premium terminaria');
+      expect(text).toContain('Você perde os recursos do Premium');
     });
 
     it('voltar para o tipo atual tira o aviso', async () => {
@@ -414,7 +414,7 @@ describe('AssinaturaComponent', () => {
       const f = await render(ov('mock', endsAt, 'pro', rec()));
       const text = norm(card(f)?.textContent);
       expect(text).toContain('Renovação automática ativa');
-      expect(text).toContain('Plano Pro');
+      expect(text).toContain('Plano Premium');
       expect(text).toContain('a cada 90 dias');
       expect(button(f, /Cancelar renovação automática/)).toBeTruthy();
     });

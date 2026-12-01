@@ -56,7 +56,7 @@ export class AiService {
   /** Chamadas usadas e restantes hoje (`null` até saber). */
   readonly uso = signal<AiUsage | null>(null);
 
-  /** A IA faz parte do plano Pro (assinatura ativa). No Básico nada é pedido à API e as telas não mostram a IA. */
+  /** A IA faz parte do plano Premium (assinatura ativa). No Basic nada é pedido à API e as telas não mostram a IA. */
   get disponivel(): boolean {
     const s = this.auth.subscriptionState();
     return s.status === 'active' && s.tier === 'pro';
@@ -141,7 +141,7 @@ export class AiService {
    * mudar). Erros sobem (429: acabou o limite do dia; 503: IA fora do ar) para a tela mostrar a mensagem.
    */
   async sugerirPreco(menuItemId?: string): Promise<AiPriceSuggestion> {
-    if (!this.disponivel) throw new Error('A sugestão de preço com IA faz parte do plano Pro.');
+    if (!this.disponivel) throw new Error('A sugestão de preço com IA faz parte do plano Premium.');
     if (environment.useMocks) {
       await delay(900);
       const sugestao = this.sugestaoDeDemonstracao(menuItemId);
