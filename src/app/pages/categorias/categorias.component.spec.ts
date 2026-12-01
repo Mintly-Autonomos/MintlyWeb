@@ -73,6 +73,17 @@ describe('CategoriasComponent — onde a despesa entra no resultado', () => {
     fixture.detectChanges();
   };
 
+  it('enquanto carrega, não pede para criar a primeira categoria', () => {
+    const { fixture, root, text, svc } = render([]);
+    svc.loading.set(true);
+    fixture.detectChanges();
+    expect(root.querySelector('[data-testid="lista-carregando"]')).not.toBeNull();
+    expect(text()).not.toContain('Criar primeira categoria');
+    svc.loading.set(false);
+    fixture.detectChanges();
+    expect(text()).toContain('Criar primeira categoria');
+  });
+
   it('nova despesa mostra o seletor, começando em despesa operacional', () => {
     const { fixture, c, selector, marcado } = render([]);
     c.openCreate();

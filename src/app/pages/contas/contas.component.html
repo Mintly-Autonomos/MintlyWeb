@@ -96,7 +96,16 @@
   </app-filter-bar>
 
   <!-- Account cards grid -->
-  @if (accounts().length === 0) {
+  @if (accounts().length === 0 && loading()) {
+    <div class="m3-card p-4 space-y-3" aria-busy="true" data-testid="lista-carregando">
+      <span class="sr-only">Carregando…</span>
+      <div class="animate-pulse rounded-xl bg-muted h-10 w-full"></div>
+      <div class="animate-pulse rounded-xl bg-muted h-10 w-full"></div>
+      <div class="animate-pulse rounded-xl bg-muted h-10 w-full"></div>
+      <div class="animate-pulse rounded-xl bg-muted h-10 w-full"></div>
+      <div class="animate-pulse rounded-xl bg-muted h-10 w-full"></div>
+    </div>
+  } @else if (accounts().length === 0) {
     <div class="m3-card">
       <app-empty-state
         icon="account_balance"

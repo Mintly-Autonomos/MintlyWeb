@@ -1,7 +1,7 @@
 import { Component } from '@angular/core';
 import { LegalPageComponent, LegalSection } from './legal-page.component';
 
-export const TERMOS_ATUALIZADO_EM = '10 de novembro de 2026';
+export const TERMOS_ATUALIZADO_EM = '30 de novembro de 2026';
 
 export const TERMOS_SECOES: LegalSection[] = [
   {
