@@ -421,44 +421,44 @@ describe('MinhaContaComponent', () => {
         membro({ id: `m${i}`, nome: `F${i}`, email: `f${i}@t.com` }),
       );
 
-    it(`plano Básico: ${SUBSCRIPTION_MEMBER_LIMIT.basic} funcionários ativos; no limite some o formulário e o aviso cita o plano e o Pro`, async () => {
+    it(`plano Basic: ${SUBSCRIPTION_MEMBER_LIMIT.basic} funcionários ativos; no limite some o formulário e o aviso cita o plano e o Premium`, async () => {
       const { q, text } = await naAbaRestaurante({
         membros: ativos(SUBSCRIPTION_MEMBER_LIMIT.basic),
       });
       expect(q('limite-funcionarios')).not.toBeNull();
       expect(q('adicionar-membro')).toBeNull();
       expect(text()).toContain('5 de 5 vagas de funcionário usadas');
-      expect(text()).toContain('plano Básico');
-      expect(text()).toContain('mude para o plano Pro (até 20)');
+      expect(text()).toContain('plano Basic');
+      expect(text()).toContain('mude para o plano Premium (até 20)');
     });
 
-    it('plano Básico com uma vaga: o formulário ainda aparece e o contador mostra 4 de 5', async () => {
+    it('plano Basic com uma vaga: o formulário ainda aparece e o contador mostra 4 de 5', async () => {
       const { q, text } = await naAbaRestaurante({ membros: ativos(4) });
       expect(q('limite-funcionarios')).toBeNull();
       expect(q('adicionar-membro')).not.toBeNull();
       expect(text()).toContain('4 de 5 vagas de funcionário usadas');
     });
 
-    it('plano Pro com 5 ativos ainda tem vagas (5 de 20)', async () => {
+    it('plano Premium com 5 ativos ainda tem vagas (5 de 20)', async () => {
       const { q, text } = await naAbaRestaurante({ membros: ativos(5), tier: 'pro' });
       expect(q('limite-funcionarios')).toBeNull();
       expect(q('adicionar-membro')).not.toBeNull();
-      expect(text()).toContain('5 de 20 vagas de funcionário usadas · plano Pro');
+      expect(text()).toContain('5 de 20 vagas de funcionário usadas · plano Premium');
     });
 
-    it(`plano Pro: com ${SUBSCRIPTION_MEMBER_LIMIT.pro} ativos o formulário some e não oferece o Pro de novo`, async () => {
+    it(`plano Premium: com ${SUBSCRIPTION_MEMBER_LIMIT.pro} ativos o formulário some e não oferece o Premium de novo`, async () => {
       const { q, text } = await naAbaRestaurante({
         membros: ativos(SUBSCRIPTION_MEMBER_LIMIT.pro),
         tier: 'pro',
       });
       expect(q('adicionar-membro')).toBeNull();
-      expect(text()).toContain('20 vagas de funcionário do plano Pro');
-      expect(text()).not.toContain('mude para o plano Pro');
+      expect(text()).toContain('20 vagas de funcionário do plano Premium');
+      expect(text()).not.toContain('mude para o plano Premium');
     });
 
-    it('sem tipo de plano conhecido vale o Básico', async () => {
+    it('sem tipo de plano conhecido vale o Basic', async () => {
       const { text } = await naAbaRestaurante({ membros: ativos(1), tier: null });
-      expect(text()).toContain('1 de 5 vagas de funcionário usadas · plano Básico');
+      expect(text()).toContain('1 de 5 vagas de funcionário usadas · plano Basic');
     });
 
     it('inativados não ocupam vaga: 5 inativos + 2 ativos continua com vagas', async () => {

@@ -212,7 +212,7 @@ describe('CardapioInterativoComponent: sugestão de aumento pela IA', () => {
     expect(c.pratos().map((p) => p.id)).toEqual(['a', 'z']);
   });
 
-  it('no Básico o botão dá lugar ao convite para o Pro (a IA é do plano Pro)', () => {
+  it('no Basic o botão dá lugar ao convite para o Premium (a IA é do plano Premium)', () => {
     expect(montar().c.iaDisponivel()).toBe(true);
     TestBed.resetTestingModule();
     expect(montar([prato()], false).c.iaDisponivel()).toBe(false);

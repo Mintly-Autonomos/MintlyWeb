@@ -273,7 +273,7 @@ describe('SubscriptionService (modo mock)', () => {
     flags.useMocks = false;
   });
 
-  it('o resumo traz os tipos Básico e Pro, cada um com os 4 planos, e o provedor simulado', async () => {
+  it('o resumo traz os tipos Basic e Premium, cada um com os 4 planos, e o provedor simulado', async () => {
     const o = await svc.refresh();
     expect(o?.provider).toBe('mock');
     expect(o?.tiers.map((t) => t.tier)).toEqual(['basic', 'pro']);
@@ -304,18 +304,18 @@ describe('SubscriptionService (modo mock)', () => {
   });
 
   it('o total do plano no checkout vem da tabela da lib', async () => {
-    expect((await svc.checkout(12)).totalCents).toBe(152898);
-    expect((await svc.checkout(12, 'pro')).totalCents).toBe(234498);
+    expect((await svc.checkout(12)).totalCents).toBe(202980);
+    expect((await svc.checkout(12, 'pro')).totalCents).toBe(284580);
   });
 
-  it('o checkout leva o tipo e o simulador aprova o Pro gravando o tipo', async () => {
+  it('o checkout leva o tipo e o simulador aprova o Premium gravando o tipo', async () => {
     const c = await svc.checkout(1, 'pro');
     expect(c.tier).toBe('pro');
     await svc.mockDecide(c.paymentId, 'approved');
     expect(auth.subscriptionState()).toMatchObject({ status: 'active', tier: 'pro' });
   });
 
-  it('mesmo tipo soma ao que sobrou (renovar o Pro)', async () => {
+  it('mesmo tipo soma ao que sobrou (renovar o Premium)', async () => {
     await svc.mockDecide((await svc.checkout(1, 'pro')).paymentId, 'approved');
     const end1 = new Date(auth.subscriptionState().endsAt as string);
     await svc.mockDecide((await svc.checkout(3, 'pro')).paymentId, 'approved');
@@ -323,7 +323,7 @@ describe('SubscriptionService (modo mock)', () => {
     expect(end2.getTime()).toBeGreaterThan(end1.getTime() + 88 * DAY);
   });
 
-  it('DOWNGRADE: Pro de 12 meses → Básico de 1 mês conta de hoje e descarta o Pro que sobrava', async () => {
+  it('DOWNGRADE: Premium de 12 meses → Basic de 1 mês conta de hoje e descarta o Premium que sobrava', async () => {
     await svc.mockDecide((await svc.checkout(12, 'pro')).paymentId, 'approved');
     expect(new Date(auth.subscriptionState().endsAt as string).getTime()).toBeGreaterThan(
       Date.now() + 359 * DAY,
@@ -337,7 +337,7 @@ describe('SubscriptionService (modo mock)', () => {
     expect(new Date(state.endsAt as string).getTime()).toBeGreaterThan(Date.now() + 27 * DAY);
   });
 
-  it('UPGRADE: Básico → Pro também conta de hoje, sem somar ao Básico que sobrava', async () => {
+  it('UPGRADE: Basic → Premium também conta de hoje, sem somar ao Basic que sobrava', async () => {
     await svc.mockDecide((await svc.checkout(12, 'basic')).paymentId, 'approved');
     await svc.mockDecide((await svc.checkout(1, 'pro')).paymentId, 'approved');
     const state = auth.subscriptionState();

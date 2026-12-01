@@ -34,14 +34,14 @@ describe('planLabel', () => {
 });
 
 describe('preço por mês e economia', () => {
-  it('3 meses: R$ 142,41 por mês e economiza R$ 22,48', () => {
+  it('3 meses: R$ 189,05 por mês e economiza R$ 29,85', () => {
     const plan = subscriptionPlanPrice(3);
-    expect(norm(planPerMonthLabel(plan))).toBe('R$ 142,41 por mês · 90 dias de acesso');
-    expect(planSavingCents(plan)).toBe(2248);
+    expect(norm(planPerMonthLabel(plan))).toBe('R$ 189,05 por mês · 90 dias de acesso');
+    expect(planSavingCents(plan)).toBe(2985);
   });
 
-  it('12 meses economiza R$ 269,82; 1 mês não economiza nada', () => {
-    expect(planSavingCents(subscriptionPlanPrice(12))).toBe(26982);
+  it('12 meses economiza R$ 358,20; 1 mês não economiza nada', () => {
+    expect(planSavingCents(subscriptionPlanPrice(12))).toBe(35820);
     expect(planSavingCents(subscriptionPlanPrice(1))).toBe(0);
   });
 });
@@ -80,29 +80,29 @@ describe('subscriptionHeadline', () => {
   it('ativa: diz o tipo e que trocar de plano começa a contar hoje', () => {
     const end = new Date(now.getTime() + 20 * DAY);
     const h = subscriptionHeadline(computeSubscriptionState(end, now, 'pro'));
-    expect(h.subtitle).toContain('Plano Pro ativo até');
+    expect(h.subtitle).toContain('Plano Premium ativo até');
     expect(h.subtitle).toContain('trocar de plano começa a contar hoje');
   });
 });
 
 describe('tierLabel e tierBlurb', () => {
   it('nomes dos tipos; vazio sem tipo', () => {
-    expect(tierLabel('basic')).toBe('Básico');
-    expect(tierLabel('pro')).toBe('Pro');
+    expect(tierLabel('basic')).toBe('Basic');
+    expect(tierLabel('pro')).toBe('Premium');
     expect(tierLabel(null)).toBe('');
   });
 
-  it('o diferencial do Pro é a análise aprimorada por IA; o Básico não cita IA', () => {
+  it('o diferencial do Premium é a análise aprimorada por IA; o Basic não cita IA', () => {
     expect(tierBlurb('basic')).toBe(
       'Todas as telas e relatórios do Mintly, com as análises calculadas pelo sistema. Até 5 funcionários com acesso.',
     );
     expect(tierBlurb('basic')).not.toContain('IA');
-    expect(tierBlurb('pro')).toContain('Tudo do Básico');
+    expect(tierBlurb('pro')).toContain('Tudo do Basic');
     expect(tierBlurb('pro')).toContain('aprimoradas por IA');
     expect(tierBlurb('pro')).toContain('recomendações para cada prato do cardápio');
   });
 
-  it('os dois dizem quantos funcionários têm acesso: Básico 5 e Pro 20 (números da lib)', () => {
+  it('os dois dizem quantos funcionários têm acesso: Basic 5 e Premium 20 (números da lib)', () => {
     expect(employeesLimitText('basic')).toBe('Até 5 funcionários com acesso.');
     expect(employeesLimitText('pro')).toBe('Até 20 funcionários com acesso.');
     expect(tierBlurb('basic')).toContain('Até 5 funcionários com acesso.');
@@ -132,20 +132,24 @@ describe('tierChangeNotice (troca de tipo não dá desconto e conta de hoje)', (
 
   it('upgrade: explica a regra e a data que sobrava, sem falar em perder recursos', () => {
     const n = tierChangeNotice(active('basic'), 'pro')!;
-    expect(n.title).toBe('Você está mudando do Básico para o Pro');
+    expect(n.title).toBe('Você está mudando do Basic para o Premium');
     expect(n.description).toContain('não dá desconto nem crédito');
     expect(n.description).toContain(fmtEndsAt(active('basic').endsAt));
-    expect(n.description).toContain('o Pro começa a contar hoje, não quando o Básico terminaria');
+    expect(n.description).toContain(
+      'o Premium começa a contar hoje, não quando o Basic terminaria',
+    );
     expect(n.description).not.toContain('perde');
     expect(n.description).toContain('Você passa a poder ter até 20 funcionários ativos.');
   });
 
-  it('downgrade: mesma regra, avisa que perde os recursos do Pro e o que acontece com funcionários acima do limite', () => {
+  it('downgrade: mesma regra, avisa que perde os recursos do Premium e o que acontece com funcionários acima do limite', () => {
     const n = tierChangeNotice(active('pro'), 'basic')!;
-    expect(n.title).toBe('Você está mudando do Pro para o Básico');
-    expect(n.description).toContain('o Básico começa a contar hoje, não quando o Pro terminaria');
-    expect(n.description).toContain('Você perde os recursos do Pro');
-    expect(n.description).toContain('O Básico permite até 5 funcionários ativos');
+    expect(n.title).toBe('Você está mudando do Premium para o Basic');
+    expect(n.description).toContain(
+      'o Basic começa a contar hoje, não quando o Premium terminaria',
+    );
+    expect(n.description).toContain('Você perde os recursos do Premium');
+    expect(n.description).toContain('O Basic permite até 5 funcionários ativos');
     expect(n.description).toContain('os mais recentes ficam inativos');
     expect(n.description).toContain('nada é apagado');
     expect(n.description).toContain('reativa quem quiser quando houver vaga');

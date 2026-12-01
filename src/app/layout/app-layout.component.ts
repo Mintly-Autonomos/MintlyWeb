@@ -590,7 +590,7 @@ export class AppLayoutComponent implements OnInit {
     return this.auth.currentUser()?.empresa?.trim() || 'Meu negócio';
   }
   /** Data limite da assinatura, para o menu da conta ("30/11/2026"). */
-  /** "Pro · até 30/11/2026" — o tipo da assinatura e até quando vale. */
+  /** "Premium · até 30/11/2026" — o tipo da assinatura e até quando vale. */
   get subscriptionSummary(): string {
     const label = tierLabel(this.auth.subscriptionState().tier);
     return label ? `${label} · até ${this.subscriptionEnds}` : `Até ${this.subscriptionEnds}`;

@@ -47,7 +47,7 @@ export const PRIVACIDADE_SECOES: LegalSection[] = [
       'Provedor de pagamento (Mercado Pago), para cobrar a assinatura.',
       'Serviços de hospedagem e banco de dados, onde o sistema roda e os dados ficam guardados.',
       'Serviço de envio de e-mail, para as mensagens do sistema.',
-      'Provedores de inteligência artificial (por exemplo, Anthropic ou Google), usados no plano Pro para reescrever textos de avisos e sugerir ajustes de preço. Enviamos apenas os números e os nomes de pratos e categorias necessários, sem dados de acesso e sem dados pessoais de clientes.',
+      'Provedores de inteligência artificial (por exemplo, Anthropic ou Google), usados no plano Premium para reescrever textos de avisos e sugerir ajustes de preço. Enviamos apenas os números e os nomes de pratos e categorias necessários, sem dados de acesso e sem dados pessoais de clientes.',
     ],
   },
   {
