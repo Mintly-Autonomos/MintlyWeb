@@ -66,6 +66,17 @@ describe('Contas: transferir entre contas e saldo inicial (relatório S3.2)', ()
     conta({ id: 'cx', name: 'Caixa', type: 'Cash Register', balance: 200 }),
   ];
 
+  it('enquanto carrega, não diz que não há contas', () => {
+    const { fixture, root, q, svc } = montar([]);
+    svc.loading.set(true);
+    fixture.detectChanges();
+    expect(q('lista-carregando')).not.toBeNull();
+    expect(root.textContent).not.toContain('Você ainda não tem contas');
+    svc.loading.set(false);
+    fixture.detectChanges();
+    expect(root.textContent).toContain('Você ainda não tem contas');
+  });
+
   it('com uma conta só não há o que transferir; com duas, aparece o botão', () => {
     expect(montar([tres[0]]).q('abrir-transferencia')).toBeNull();
     TestBed.resetTestingModule();

@@ -240,6 +240,19 @@ describe('CardapioComponent', () => {
       expect(root.querySelector('[data-testid="rotulo-inativos"]')?.textContent).not.toContain('(');
     });
 
+    it('enquanto carrega (lista ainda vazia) não diz que está tudo inativo nem que o cardápio está vazio', () => {
+      const { fixture, root, text, svc } = render([]);
+      svc.loading.set(true);
+      fixture.detectChanges();
+      expect(root.querySelector('[data-testid="lista-carregando"]')).not.toBeNull();
+      expect(text()).not.toContain('Todos os pratos estão inativos');
+      expect(text()).not.toContain('Seu cardápio está vazio');
+      svc.loading.set(false);
+      fixture.detectChanges();
+      expect(root.querySelector('[data-testid="lista-carregando"]')).toBeNull();
+      expect(text()).toContain('Seu cardápio está vazio');
+    });
+
     it('se todos estão inativos, a lista explica e o botão leva até eles', () => {
       const { fixture, root, text } = render([inativo]);
       expect(root.querySelector('[data-testid="lista-vazia"]')?.textContent).toContain(

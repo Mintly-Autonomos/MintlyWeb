@@ -156,7 +156,16 @@
       </div>
     }
 
-    @if (pratos().length === 0 && !loading()) {
+    @if (pratos().length === 0 && loading()) {
+      <div class="space-y-3" aria-busy="true" data-testid="lista-carregando">
+        <span class="sr-only">Carregando…</span>
+        <div class="animate-pulse rounded-xl bg-muted h-10 w-full"></div>
+        <div class="animate-pulse rounded-xl bg-muted h-10 w-full"></div>
+        <div class="animate-pulse rounded-xl bg-muted h-10 w-full"></div>
+        <div class="animate-pulse rounded-xl bg-muted h-10 w-full"></div>
+        <div class="animate-pulse rounded-xl bg-muted h-10 w-full"></div>
+      </div>
+    } @else if (pratos().length === 0) {
       <app-empty-state
         icon="restaurant_menu"
         title="Seu cardápio está vazio"
