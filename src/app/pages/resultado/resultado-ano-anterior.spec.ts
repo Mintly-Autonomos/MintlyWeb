@@ -92,6 +92,23 @@ describe('Resultado: meses futuros, 6/12 meses e o mesmo mês do ano anterior (r
     expect(text('mes-futuro')).toContain('Mês futuro: só o que já está lançado');
   });
 
+  it('mês futuro: sem "seu lucro cresceu" comparando o lançado com um mês inteiro (reteste 02/12, item 6)', () => {
+    const lucro = {
+      kind: 'profitChanged',
+      severity: 'positive',
+      difference: 6300,
+      previousMargin: -0.2,
+      currentMargin: 0,
+    };
+    const futuro = { ...report(monthStr(2)), insights: [lucro] } as unknown as ResultReport;
+    const r = render(futuro);
+    expect(r.root.textContent).not.toContain('Seu lucro cresceu');
+    expect(r.q('leitura-mes-futuro')).not.toBeNull();
+    TestBed.resetTestingModule();
+    const passado = { ...report(monthStr(-1)), insights: [lucro] } as unknown as ResultReport;
+    expect(render(passado).root.textContent).toContain('Seu lucro cresceu');
+  });
+
   it('mês atual ou passado: sem o selo de futuro', () => {
     expect(render(report(monthStr(-1))).q('mes-futuro')).toBeNull();
   });

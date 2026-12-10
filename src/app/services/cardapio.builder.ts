@@ -47,7 +47,8 @@ export function precisaRevisar(p: Prato, now: Date): boolean {
 export function tempoLabel(dias: number): string {
   if (dias < 1) return 'hoje';
   if (dias < 30) return `há ${dias} ${dias === 1 ? 'dia' : 'dias'}`;
-  const meses = Math.floor(dias / DIAS_POR_MES);
+  // Reteste 02/12, item 14: com 30 dias, 30 ÷ 30,44 arredondava para "há 0 meses".
+  const meses = Math.max(1, Math.floor(dias / DIAS_POR_MES));
   return `há ${meses} ${meses === 1 ? 'mês' : 'meses'}`;
 }
 
