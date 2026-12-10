@@ -57,7 +57,8 @@ export interface StackedSeries {
             </div>
             @if (hover() === i) {
               <div
-                class="pointer-events-none absolute left-1/2 -translate-x-1/2 mb-6 z-10 m3-card m3-elev rounded-xl px-3 py-2 text-[12px] space-y-1 min-w-[150px]"
+                class="pointer-events-none absolute mb-6 z-10 m3-card m3-elev rounded-xl px-3 py-2 text-[12px] space-y-1 min-w-[150px] whitespace-nowrap"
+                [class]="ladoTooltip(i)"
                 [style.bottom.%]="pos(row.total)"
                 data-testid="stacked-tooltip"
               >
@@ -69,12 +70,12 @@ export interface StackedSeries {
                       [style.background]="it.color"
                     ></span>
                     <span class="text-muted-foreground">{{ it.name }}</span>
-                    <span class="ml-auto font-semibold whitespace-nowrap">{{ fmt(it.v) }}</span>
+                    <span class="ml-auto font-semibold whitespace-nowrap">{{ fmtTip(it.v) }}</span>
                   </div>
                 }
                 <div class="flex gap-2 border-t border-border pt-1 tabular-nums">
                   <span class="text-muted-foreground">Total</span>
-                  <span class="ml-auto font-semibold">{{ fmt(row.total) }}</span>
+                  <span class="ml-auto font-semibold">{{ fmtTip(row.total) }}</span>
                 </div>
               </div>
             }
@@ -116,6 +117,8 @@ export class StackedBarsComponent {
   @Input() categoryKey = 'mes';
   @Input() series: StackedSeries[] = [];
   @Input() valueFormatter: (v: number) => string = (v) => String(v);
+  /** Valor no tooltip (ex.: R$ inteiro); sem ele, o mesmo do eixo (abreviado, "1,6k"). */
+  @Input() tooltipFormatter: ((v: number) => string) | null = null;
   /** Segunda linha embaixo do rótulo (P.2: o índice sazonal do mês). */
   @Input() subKey: string | null = null;
   @Input() subColorFor: ((d: Record<string, unknown>) => string | null) | null = null;
@@ -136,8 +139,8 @@ export class StackedBarsComponent {
           .map((s) => ({ key: s.key, color: s.color, pct: (s.v / total) * 100 })),
         titulo: `${label}: ${vals
           .filter((s) => s.v > 0)
-          .map((s) => `${s.name} ${this.valueFormatter(s.v)}`)
-          .join(', ')} (total ${this.valueFormatter(total)})`,
+          .map((s) => `${s.name} ${this.fmtTip(s.v)}`)
+          .join(', ')} (total ${this.fmtTip(total)})`,
       };
     }),
   );
@@ -150,6 +153,19 @@ export class StackedBarsComponent {
   protected pos(v: number): number {
     const { min, max } = this.escala();
     return max > min ? ((v - min) / (max - min)) * 100 : 0;
+  }
+
+  /** Nas primeiras colunas o tooltip abre para a direita; nas últimas, para a esquerda — centrado, ele passava da borda do card. */
+  protected ladoTooltip(i: number): string {
+    const n = this.linhas().length;
+    if (n < 3) return 'left-1/2 -translate-x-1/2';
+    if (i < n / 3) return 'left-0';
+    if (i >= (2 * n) / 3) return 'right-0';
+    return 'left-1/2 -translate-x-1/2';
+  }
+
+  protected fmtTip(v: number): string {
+    return (this.tooltipFormatter ?? this.valueFormatter)(v);
   }
 
   protected fmt(v: number): string {
