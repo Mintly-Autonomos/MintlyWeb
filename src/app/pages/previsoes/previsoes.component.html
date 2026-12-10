@@ -139,7 +139,9 @@
                 {{ alterado() ? 'no cenário simulado' : 'do jeito que está hoje' }}.
               </p>
             </div>
-            <span class="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
+            <span
+              class="inline-flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground"
+            >
               <app-icon name="query_stats" [style]="{ fontSize: '14px' }" />
               Estimativa: o que já está lançado +
               {{ metodo()?.curto ?? 'ritmo dos últimos 30 dias' }}
@@ -173,13 +175,16 @@
                 </div>
                 <p class="mt-1 text-[12px] text-muted-foreground leading-relaxed">{{ mt.texto }}</p>
                 @if (mt.feriados.length) {
-                  <p class="mt-1 text-[12px] text-muted-foreground" data-testid="metodo-feriados">
+                  <!-- Reteste 02/12, item 19: o item inteiro não quebrava e vazava da tela no celular. -->
+                  <p
+                    class="mt-1 text-[12px] text-muted-foreground break-words"
+                    data-testid="metodo-feriados"
+                  >
                     Feriados no período:
                     @for (f of mt.feriados; track f.data; let ult = $last) {
-                      <span class="whitespace-nowrap"
-                        ><b class="text-foreground font-medium">{{ f.rotulo }}</b> ({{
-                          f.efeito
-                        }})</span
+                      <span
+                        ><b class="text-foreground font-medium whitespace-nowrap">{{ f.rotulo }}</b>
+                        ({{ f.efeito }})</span
                       >{{ ult ? '.' : '; ' }}
                     }
                   </p>
