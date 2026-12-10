@@ -884,7 +884,12 @@
                 <dd class="text-success">+{{ fmtBRL(c.ritmoVendas) }}</dd>
               </div>
               <div class="flex justify-between gap-3 py-1.5">
-                <dt>− custos previstos</dt>
+                <dt>
+                  − custos que ainda faltam lançar
+                  <app-hint
+                    text="O ritmo de custos dos últimos 30 dias, mês a mês, menos as contas já lançadas para o mesmo mês (elas já estão no Fluxo de caixa). Num horizonte maior, as contas já lançadas do mês seguinte podem cobrir o ritmo dele: por isso este número pode ser menor em 60 do que em 30 dias, enquanto o custo total sobe."
+                  />
+                </dt>
                 <dd class="text-error">−{{ fmtBRL(c.ritmoCustos) }}</dd>
               </div>
               <div class="flex justify-between gap-3 py-1.5">

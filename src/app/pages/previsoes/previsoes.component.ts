@@ -119,9 +119,11 @@ export class PrevisoesComponent implements OnInit {
    */
   protected margemContrib = computed(() => {
     const b = this.dados();
-    return b.receitaDia > 0 && b.custoVarDia > 0
-      ? Math.max(0, 1 - b.custoVarDia / b.receitaDia - b.aliquota)
-      : null;
+    // Reteste 02/12, item 1: a mesma proporção do simulador (com as compras pendentes), não só o que foi pago à vista.
+    const pct =
+      b.custoVarPct ??
+      (b.receitaDia > 0 && b.custoVarDia > 0 ? b.custoVarDia / b.receitaDia : null);
+    return pct != null && b.receitaDia > 0 ? Math.max(0, 1 - pct - b.aliquota) : null;
   });
   protected contratacao = computed(() => {
     const p = this.dados().previsao;
@@ -298,7 +300,7 @@ export class PrevisoesComponent implements OnInit {
    */
   protected dadosIncompletos = computed(() => {
     const d = this.dados();
-    return d.custoVarDia > 0 && d.custoVarDia > d.receitaDia;
+    return (d.custoVarDia > 0 && d.custoVarDia > d.receitaDia) || (d.custoVarPct ?? 0) > 1;
   });
 
   protected pontos = computed(() =>

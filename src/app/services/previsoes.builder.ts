@@ -73,6 +73,13 @@ export interface PrevBase {
   receitaPrazos?: { prazo: number; porDia: number }[];
   custoVarDia: number;
   custoFixoDia: number;
+  /**
+   * Reteste 02/12, item 1: custo variável ÷ vendas dos últimos 30 dias, pela data do LANÇAMENTO e com tudo o que foi
+   * lançado (pago ou pendente). É sobre ele que o simulador mexe: vender mais gasta mais ingrediente e "custo dos
+   * ingredientes +30%" sobe o custo do período inteiro. `custoVarDia` (só o pago à vista) segue sendo o ritmo do que
+   * ainda falta lançar. Ausente ou null: sem venda ou sem custo variável lançado.
+   */
+  custoVarPct?: number | null;
   /** P.5: venda prevista em cada dia futuro e o nível do modelo. Ausente: ritmo de 30 dias em todo dia. */
   previsao?: PrevisaoVendas;
   /** Lançamentos pendentes (vencimento dentro do horizonte), já com data ajustada (vencidos → amanhã). */
@@ -134,6 +141,7 @@ export function buildBase(
   let receita = 0;
   let custoVar = 0;
   let custoFixo = 0;
+  let custoVarLancado = 0;
   const realizado: Record<string, number> = {};
   const realizadoLucro: Record<string, number> = {};
   const pendentes: PrevBase['pendentes'] = [];
@@ -141,6 +149,8 @@ export function buildBase(
   const historico: VendaHist[] = [];
 
   for (const m of movs) {
+    if (m.tipo === 'out' && !m.naoOperacional && m.lancamento >= ini && m.lancamento <= hoje)
+      custoVarLancado += m.valor * m.variavel;
     if (m.tipo === 'in' && !m.naoOperacional && m.lancamento <= hoje)
       historico.push({ data: m.lancamento, valor: m.valor });
     if (m.tipo === 'in' && !m.naoOperacional && m.lancamento >= ini && m.lancamento <= hoje)
@@ -196,6 +206,7 @@ export function buildBase(
     receitaPrazos,
     custoVarDia: custoVar / PASSADO,
     custoFixoDia: custoFixo / PASSADO,
+    custoVarPct: receita > 0 && custoVarLancado > 0 ? custoVarLancado / receita : null,
     previsao: preverVendas(historico, hoje, receita / PASSADO),
     historicoMensal: porMesFechado(historico, hoje),
     pendentes,
@@ -463,14 +474,19 @@ export function simular(ajustes: Ajustes, horizonte: Horizonte, base: PrevBase):
     const cvBase = cvDia + pend.outVar;
     const cfBase = base.custoFixoDia * fatores.fixo(fIdx) + pend.outFixo;
     const recSim = ritmo * (1 + p) * (1 + v) + pend.in;
-    const cvSim = cvDia * (1 + v) * (1 + c) + pend.outVar;
+    // P.9: o lucro do dia é pela venda do dia, sem repasses de vendas antigas nem o atraso do cartão.
+    const vendasBase = vendasPrevistasNoDia(base, fIdx);
+    const vendasSim = vendasBase * (1 + p) * (1 + v);
+    // Reteste 02/12, item 1: o simulador mexe no custo variável que as vendas do dia carregam (pela proporção dos
+    // últimos 30 dias, com as compras pendentes), não só no que ainda falta lançar: com as compras do mês já lançadas
+    // (pendentes), esse resto era zero e "custo +30%" ou "vender +30%" não mexiam no custo.
+    const mult = (1 + v) * (1 + c) - 1;
+    const extraCv = base.custoVarPct != null ? vendasBase * base.custoVarPct * mult : cvDia * mult;
+    const cvSim = cvBase + extraCv;
     // T1: o DAS do MEI é fixo por dia (não sobe nem desce com as vendas simuladas).
     const fixoDia = base.impostoFixoDia ?? 0;
     const lucroBase = recBase - cvBase - cfBase - recBase * base.aliquota - fixoDia;
     const lucroSim = recSim - cvSim - cfBase - recSim * base.aliquota - fixoDia;
-    // P.9: o lucro do dia é pela venda do dia, sem repasses de vendas antigas nem o atraso do cartão.
-    const vendasBase = vendasPrevistasNoDia(base, fIdx);
-    const vendasSim = vendasBase * (1 + p) * (1 + v);
     // Reteste 18/11, item 9: conta a pagar vencida sai do caixa (amanhã), mas não é lucro do período previsto.
     const lucroCompBase =
       vendasBase * (1 - base.aliquota) - cvBase - cfBase - fixoDia + pend.outVencido;
