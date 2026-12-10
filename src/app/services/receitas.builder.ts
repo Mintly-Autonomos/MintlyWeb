@@ -454,6 +454,13 @@ export function buildReceitas(
   const listaCanais: Canal[] = temEncomendas
     ? ['salao', 'delivery', 'encomendas']
     : ['salao', 'delivery'];
+  // Reteste 02/12, item 23: o líquido do topo também desconta as taxas lançadas como despesa (categoria de taxa,
+  // ex.: "Taxas de cartão e iFood"); os canais não, e a soma deles não batia com o topo. Sem saber de que canal é
+  // cada uma, elas são repartidas pela receita de cada canal.
+  const lancadasNoPeriodo = taxaLancadaEntre(lancadas, win.start, win.end);
+  const receitaDosCanais = sum(
+    listaCanais.flatMap((c) => sel.filter((m) => m.canal === c).map((m) => m.gross)),
+  );
   const canais = listaCanais.map((canal) => {
     const doCanal = sel.filter((m) => m.canal === canal);
     const receita = money(sum(doCanal.map((m) => m.gross)));
@@ -465,7 +472,11 @@ export function buildReceitas(
     return {
       canal: NOME_CANAL[canal],
       receita,
-      liquida: money(net - receita * taxRatio),
+      liquida: money(
+        net -
+          receita * taxRatio -
+          (receitaDosCanais > 0 ? (lancadasNoPeriodo * receita) / receitaDosCanais : 0),
+      ),
       nota:
         canal === 'salao'
           ? 'Sem taxas de marketplace'

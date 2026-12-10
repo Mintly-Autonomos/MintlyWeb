@@ -1480,7 +1480,7 @@ export class MovimentacoesComponent implements OnInit {
         return;
       }
       // A importação é tudo ou nada, mas a resposta pode ter se perdido depois de gravar: atualiza a lista e avisa.
-      await this.svc.refresh().catch(() => undefined);
+      await this.svc.refresh(true).catch(() => undefined);
       this.toast.error(
         isNoResponseError(err)
           ? 'A conexão caiu ou demorou demais durante a importação. Atualizei a lista: confira se as movimentações já entraram antes de tentar de novo (reenviar o mesmo arquivo não duplica).'
