@@ -814,6 +814,34 @@
           }
         </section>
 
+        <!-- Exportar: todos os dados numa planilha (também é a cópia que fica com o dono antes de pedir a exclusão). -->
+        <section
+          class="rounded-2xl border border-border p-4 space-y-3"
+          data-testid="secao-exportar"
+        >
+          <div>
+            <h4 class="text-[14px] font-bold">Baixar todos os dados</h4>
+            <p class="text-[13px] text-muted-foreground">
+              Uma planilha do Excel com tudo o que está no Mintly: movimentações, pratos vendidos,
+              contas, categorias, cardápio, equipe e dados do restaurante, uma aba para cada. Dá
+              para abrir no Excel, no Google Planilhas ou mandar para o seu contador.
+            </p>
+          </div>
+          @if (erros().exportar; as e) {
+            <p class="text-[12.5px] text-error" role="alert">{{ e }}</p>
+          }
+          <button
+            type="button"
+            (click)="exportarDados()"
+            [disabled]="ocupado() === 'exportar'"
+            class="h-10 px-5 inline-flex items-center gap-2 rounded-full text-sm font-semibold border border-border hover:bg-muted cursor-pointer disabled:opacity-50 disabled:cursor-wait"
+            data-testid="exportar-dados"
+          >
+            <app-icon name="download" [style]="{ fontSize: '18px' }" />
+            {{ ocupado() === 'exportar' ? 'Preparando a planilha…' : 'Baixar planilha (.xlsx)' }}
+          </button>
+        </section>
+
         <!-- Exclusão -->
         <section
           class="rounded-2xl border border-error/40 p-4 space-y-3"

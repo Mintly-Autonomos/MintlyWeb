@@ -26,6 +26,7 @@ import { ChipComponent } from '../../shared/chip.component';
 import { ToggleComponent } from '../../shared/toggle.component';
 import { ModalComponent } from '../../shared/modal.component';
 import { ToastService } from '../../shared/toast.service';
+import { ExportacaoService } from '../../services/exportacao.service';
 import { apiErrorInfo } from '../../shared/api-error';
 import { apiErrorMessage, isNoResponseError } from '../../shared/api-error-message';
 
@@ -56,6 +57,7 @@ type Secao =
   | 'abertura'
   | 'membro'
   | 'exclusao'
+  | 'exportar'
   | 'carregar';
 
 /**
@@ -75,6 +77,7 @@ export class MinhaContaComponent {
   private svc = inject(ContaService);
   private auth = inject(AuthService);
   private toast = inject(ToastService);
+  private exportacao = inject(ExportacaoService);
 
   protected readonly inputClass = INPUT;
   protected readonly Math = Math;
@@ -649,6 +652,25 @@ export class MinhaContaComponent {
 
   protected venceEm(iso: string): string {
     return new Date(iso).toLocaleDateString('pt-BR');
+  }
+
+  /** Baixa todos os dados do restaurante numa planilha do Excel (uma aba por tipo de dado). */
+  async exportarDados(): Promise<void> {
+    if (this.ocupado() === 'exportar') return;
+    this.ocupado.set('exportar');
+    this.limpar('exportar');
+    try {
+      const nome = await this.exportacao.baixar();
+      this.toast.success(`Planilha baixada: ${nome}`);
+    } catch (err) {
+      // Sem a regra de "erro nosso" do falha(): uma falha do exceljs ou do navegador não tem texto para o usuário.
+      this.erros.update((e) => ({
+        ...e,
+        exportar: apiErrorMessage(err, 'Não foi possível gerar a planilha. Tente de novo.'),
+      }));
+    } finally {
+      this.ocupado.set(null);
+    }
   }
 
   async pedirExclusao(): Promise<void> {

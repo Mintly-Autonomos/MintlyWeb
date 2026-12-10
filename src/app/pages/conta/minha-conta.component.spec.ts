@@ -5,6 +5,7 @@ import { MinhaContaComponent, senhaForte } from './minha-conta.component';
 import { AuthService } from '../../services/auth.service';
 import { ContaDados, ContaService, Membro } from '../../services/conta.service';
 import { ToastService } from '../../shared/toast.service';
+import { ExportacaoService } from '../../services/exportacao.service';
 
 const dono: ContaDados = {
   nome: 'Davi Lee',
@@ -95,6 +96,9 @@ describe('MinhaContaComponent', () => {
       cancelarExclusao: vi.fn(() => Promise.resolve()),
     };
     const toast = { success: vi.fn(), error: vi.fn() };
+    const exportacao = {
+      baixar: vi.fn(() => Promise.resolve('mintly-dados-cantina-2026-12-10.xlsx')),
+    };
     const currentUser = signal<{ avatarDataUrl?: string } | null>({ avatarDataUrl: over.foto });
     const auth = {
       currentUser,
@@ -109,6 +113,7 @@ describe('MinhaContaComponent', () => {
         { provide: AuthService, useValue: auth },
         { provide: ContaService, useValue: svc },
         { provide: ToastService, useValue: toast },
+        { provide: ExportacaoService, useValue: exportacao },
       ],
     });
     const fixture = TestBed.createComponent(MinhaContaComponent);
@@ -139,6 +144,7 @@ describe('MinhaContaComponent', () => {
       svc,
       auth,
       toast,
+      exportacao,
       closed,
       q,
       text,
@@ -164,6 +170,7 @@ describe('MinhaContaComponent', () => {
       expect(q('secao-dados')).not.toBeNull();
       expect(q('secao-funcionarios')).toBeNull();
       expect(q('secao-exclusao')).toBeNull();
+      expect(q('secao-exportar')).toBeNull();
       expect(svc.carregarMembros).not.toHaveBeenCalled();
       expect(svc.carregarRestaurante).not.toHaveBeenCalled();
     });
@@ -710,6 +717,47 @@ describe('MinhaContaComponent', () => {
       expect(q('abrir-exclusao')).toBeNull();
       await click('cancelar-exclusao');
       expect(svc.cancelarExclusao).toHaveBeenCalled();
+    });
+  });
+
+  describe('baixar todos os dados (dono)', () => {
+    async function naAbaRestaurante() {
+      const r = render();
+      await r.settle();
+      await r.click('aba-restaurante');
+      return r;
+    }
+
+    it('o botão baixa a planilha e avisa o nome do arquivo', async () => {
+      const { q, click, exportacao, toast } = await naAbaRestaurante();
+      expect(q('secao-exportar')).not.toBeNull();
+      await click('exportar-dados');
+      expect(exportacao.baixar).toHaveBeenCalledTimes(1);
+      expect(toast.success).toHaveBeenCalledWith(
+        'Planilha baixada: mintly-dados-cantina-2026-12-10.xlsx',
+      );
+    });
+
+    it('enquanto prepara, o botão fica desabilitado e não baixa duas vezes', async () => {
+      const { q, exportacao, settle } = await naAbaRestaurante();
+      let terminar: (n: string) => void = () => undefined;
+      exportacao.baixar.mockImplementation(() => new Promise<string>((ok) => (terminar = ok)));
+      q<HTMLButtonElement>('exportar-dados')!.click();
+      q<HTMLButtonElement>('exportar-dados')!.click();
+      await settle();
+      expect(q<HTMLButtonElement>('exportar-dados')!.disabled).toBe(true);
+      expect(q('exportar-dados')!.textContent).toContain('Preparando a planilha');
+      terminar('x.xlsx');
+      await settle();
+      expect(exportacao.baixar).toHaveBeenCalledTimes(1);
+      expect(q<HTMLButtonElement>('exportar-dados')!.disabled).toBe(false);
+    });
+
+    it('se falhar, mostra o erro na seção', async () => {
+      const { click, exportacao, text } = await naAbaRestaurante();
+      exportacao.baixar.mockRejectedValue(new Error('rede'));
+      await click('exportar-dados');
+      expect(text()).toContain('Não foi possível gerar a planilha');
     });
   });
 });
