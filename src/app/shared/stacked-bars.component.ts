@@ -29,23 +29,55 @@ export interface StackedSeries {
           </div>
         }
         @for (row of linhas(); track row.label; let i = $index) {
-          <div class="relative flex-1 min-w-0 flex flex-col justify-end items-center z-[1]">
+          <div
+            class="relative flex-1 min-w-0 flex flex-col justify-end items-center"
+            [style.z-index]="hover() === i ? 20 : 1"
+          >
             <span
               class="text-[11px] font-semibold tabular-nums mb-1"
               [attr.data-testid]="'total-' + i"
               >{{ fmt(row.total) }}</span
             >
+            <!-- Reunião 07/12: o tooltip do app (o nativo do navegador demorava e não tinha as cores). -->
             <div
-              class="w-full max-w-[56px] flex flex-col-reverse rounded-md overflow-hidden"
+              class="w-full max-w-[56px] flex flex-col-reverse rounded-md overflow-hidden cursor-default"
               [style.height.%]="pos(row.total)"
-              [title]="row.titulo"
               role="img"
+              tabindex="0"
               [attr.aria-label]="row.titulo"
+              [attr.data-testid]="'coluna-' + i"
+              (mouseenter)="hover.set(i)"
+              (mouseleave)="hover.set(null)"
+              (focus)="hover.set(i)"
+              (blur)="hover.set(null)"
             >
               @for (seg of row.segs; track seg.key) {
                 <div [style.height.%]="seg.pct" [style.background]="seg.color"></div>
               }
             </div>
+            @if (hover() === i) {
+              <div
+                class="pointer-events-none absolute left-1/2 -translate-x-1/2 mb-6 z-10 m3-card m3-elev rounded-xl px-3 py-2 text-[12px] space-y-1 min-w-[150px]"
+                [style.bottom.%]="pos(row.total)"
+                data-testid="stacked-tooltip"
+              >
+                <div class="font-semibold">{{ row.label }}</div>
+                @for (it of row.itens; track it.key) {
+                  <div class="flex items-center gap-2 tabular-nums">
+                    <span
+                      class="h-2 w-2 rounded-full shrink-0"
+                      [style.background]="it.color"
+                    ></span>
+                    <span class="text-muted-foreground">{{ it.name }}</span>
+                    <span class="ml-auto font-semibold whitespace-nowrap">{{ fmt(it.v) }}</span>
+                  </div>
+                }
+                <div class="flex gap-2 border-t border-border pt-1 tabular-nums">
+                  <span class="text-muted-foreground">Total</span>
+                  <span class="ml-auto font-semibold">{{ fmt(row.total) }}</span>
+                </div>
+              </div>
+            }
           </div>
         }
       </div>
@@ -98,6 +130,7 @@ export class StackedBarsComponent {
         total,
         sub: this.subKey ? String(d[this.subKey] ?? '') : '',
         subColor: this.subColorFor ? this.subColorFor(d) : null,
+        itens: vals.filter((s) => s.v > 0).reverse(),
         segs: vals
           .filter((s) => s.v > 0)
           .map((s) => ({ key: s.key, color: s.color, pct: (s.v / total) * 100 })),
@@ -108,6 +141,8 @@ export class StackedBarsComponent {
       };
     }),
   );
+
+  protected hover = signal<number | null>(null);
 
   private escala = computed(() => chartScale([0, ...this.linhas().map((l) => l.total)], 'always'));
   protected ticks = computed(() => scaleTicks(this.escala()));

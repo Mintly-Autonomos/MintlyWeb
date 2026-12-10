@@ -163,9 +163,9 @@ interface AxisTick {
           />
           @if (dot.caption) {
             <text
-              [attr.x]="dot.x"
-              [attr.y]="dot.y - 12"
-              text-anchor="middle"
+              [attr.x]="dot.captionX"
+              [attr.y]="dot.captionY"
+              [attr.text-anchor]="dot.anchor"
               font-size="10.5"
               font-weight="700"
               [attr.fill]="dot.color"
@@ -342,10 +342,20 @@ export class AreaChartComponent implements AfterViewInit, OnDestroy {
     return this.categoryTicks().find((t) => t.label === this.todayLabel);
   });
 
+  /**
+   * Reunião 07/12: o último rótulo era sempre forçado e batia no anterior ("06 de jan08 de ja"), e em tela estreita
+   * 8 rótulos não cabiam. Agora o passo vem da largura e conta a partir do último (que sempre aparece).
+   */
+  private passoRotulo = computed(() => {
+    const n = this.data.length || 1;
+    const plot = this.size().w - this.padLeft - this.padRight;
+    const maior = Math.max(1, ...this.categoryTicks().map((t) => t.label.length)) * 11 * 0.56 + 10;
+    const cabem = Math.max(2, Math.floor(plot / maior));
+    return Math.max(1, Math.ceil(n / cabem));
+  });
   showLabel(index: number): boolean {
     const n = this.data.length || 1;
-    const step = Math.max(1, Math.round(n / 8));
-    return index % step === 0 || index === n - 1;
+    return (n - 1 - index) % this.passoRotulo() === 0;
   }
 
   yOf(value: number): number {
@@ -412,8 +422,43 @@ export class AreaChartComponent implements AfterViewInit, OnDestroy {
           caption: dot.caption,
         };
       })
-      .filter((d): d is NonNullable<typeof d> => d !== null);
+      .filter((d): d is NonNullable<typeof d> => d !== null)
+      .sort((a, b) => a.x - b.x)
+      .map(this.posicionarLegenda());
   });
+
+  /**
+   * Reunião 07/12: as legendas dos pontos ("Aluguel R$ 8.000", "menor saldo…") se sobrepunham. Cada legenda que
+   * encostaria numa já posta sobe uma linha; perto das bordas ela alinha para dentro do gráfico.
+   */
+  private posicionarLegenda() {
+    const postas: { ini: number; fim: number; y: number }[] = [];
+    const w = this.size().w;
+    return <T extends { x: number; y: number; caption?: string }>(dot: T) => {
+      if (!dot.caption) return { ...dot, captionX: dot.x, captionY: dot.y - 12, anchor: 'middle' };
+      const largura = dot.caption.length * 10.5 * 0.56;
+      let ini = dot.x - largura / 2;
+      let anchor: 'start' | 'middle' | 'end' = 'middle';
+      let captionX = dot.x;
+      if (ini < this.padLeft) {
+        ini = dot.x - 6;
+        anchor = 'start';
+        captionX = ini;
+      } else if (dot.x + largura / 2 > w - this.padRight) {
+        ini = dot.x - largura + 6;
+        anchor = 'end';
+        captionX = dot.x + 6;
+      }
+      const fim = ini + largura;
+      let y = dot.y - 12;
+      while (postas.some((p) => p.ini < fim + 4 && ini < p.fim + 4 && Math.abs(p.y - y) < 12)) {
+        y -= 13;
+      }
+      y = Math.max(this.padTop + 10, y);
+      postas.push({ ini, fim, y });
+      return { ...dot, captionX, captionY: y, anchor };
+    };
+  }
 
   protected fmt(v: number): string {
     return this.valueFormatter(v);

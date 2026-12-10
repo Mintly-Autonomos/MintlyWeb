@@ -163,7 +163,9 @@ const CHAR_PX = 6.6;
         }
 
         @for (c of categoryTicks(); track c.pos) {
-          @if (orientation === 'columns') {
+          @if (!c.label) {
+            <!-- rótulo pulado para caber (o nome inteiro aparece no tooltip da barra) -->
+          } @else if (orientation === 'columns') {
             <text
               [attr.x]="c.pos"
               [attr.y]="size().h - padBottom() + 16"
@@ -287,9 +289,21 @@ export class BarChartComponent implements AfterViewInit, OnDestroy, OnChanges {
   }
   protected hover = signal<BarRect | null>(null);
 
-  protected padLeft = computed(() =>
-    this.orientation === 'columns' ? 44 : this.categoryLabelWidth,
-  );
+  /**
+   * Reteste 02/12, item 18: nas barras deitadas a largura dos nomes era fixa e cortava "Crédito · 9,5%" em
+   * "Crédito · 9…". Agora `categoryLabelWidth` é o mínimo: a coluna cresce até caber o nome mais longo, sem passar
+   * de 42% da largura do gráfico (aí, sim, corta, com o nome inteiro no title).
+   */
+  protected padLeft = computed(() => {
+    if (this.orientation === 'columns') return 44;
+    const maior = Math.max(
+      0,
+      ...this.data.map((d) => String(field(d, this.categoryKey) ?? '').length),
+    );
+    const precisa = Math.ceil(maior * LABEL_FONT * 0.56) + 14;
+    const teto = Math.max(this.categoryLabelWidth, Math.floor(this.size().w * 0.42));
+    return Math.min(Math.max(this.categoryLabelWidth, precisa), teto);
+  });
   /** Nas barras horizontais a faixa de baixo guarda os valores do eixo. */
   protected padBottom = computed(() => 28);
   protected readonly padRight = 16;
@@ -343,15 +357,25 @@ export class BarChartComponent implements AfterViewInit, OnDestroy, OnChanges {
     const n = this.data.length || 1;
     const plot = this.orientation === 'columns' ? this.plot().w : this.plot().h;
     const band = plot / n;
+    const nomes = this.data.map((d) => String(field(d, this.categoryKey) ?? ''));
+    // Reteste 02/12, item 19: no celular, 12 meses em colunas viravam "De…, Ja…". Quando o nome não cabe na
+    // faixa, mostra um a cada `passo` (contando do último, como no gráfico de linha), com o nome inteiro.
+    let passo = 1;
+    if (this.orientation === 'columns') {
+      const maior = Math.max(0, ...nomes.map((t) => t.length)) * LABEL_FONT * 0.56 + 6;
+      if (maior > band - 4) passo = Math.min(3, n, Math.ceil(maior / band)); // nomes longos (não meses) voltam a cortar
+    }
     const maxPx =
-      this.orientation === 'columns' ? Math.max(24, band - 4) : Math.max(24, this.padLeft() - 12);
-    return this.data.map((d, i) => {
-      const full = String(field(d, this.categoryKey) ?? '');
+      this.orientation === 'columns'
+        ? Math.max(24, band * passo - 4)
+        : Math.max(24, this.padLeft() - 12);
+    return nomes.map((full, i) => {
       const center =
         this.orientation === 'columns'
           ? this.padLeft() + band * (i + 0.5)
           : this.padTop + band * (i + 0.5);
-      return { pos: center, label: fitLabel(full, maxPx, LABEL_FONT), full };
+      const mostra = (nomes.length - 1 - i) % passo === 0;
+      return { pos: center, label: mostra ? fitLabel(full, maxPx, LABEL_FONT) : '', full };
     });
   });
 

@@ -65,6 +65,19 @@ describe('BarChartComponent', () => {
       expect(texts()).toContain('Batata');
     });
 
+    it('nome curto que não cabe na largura mínima: a coluna cresce em vez de cortar (reteste 02/12, item 18)', () => {
+      const { texts } = render({
+        ...inputs,
+        data: [
+          { nome: 'Crédito · 9,5%', v: 100 },
+          { nome: 'Pix · 0%', v: 50 },
+        ],
+        categoryLabelWidth: 90,
+      });
+      expect(texts()).toContain('Crédito · 9,5%');
+      expect(texts().some((t) => t.endsWith('…'))).toBe(false);
+    });
+
     it('cada barra mostra o seu valor escrito (não só ao passar o mouse)', () => {
       const { texts } = render(inputs);
       expect(texts()).toEqual(expect.arrayContaining(['R$ 1200', 'R$ 400', 'R$ 30']));
@@ -169,6 +182,39 @@ describe('BarChartComponent', () => {
       });
       expect(texts().some((t) => t.endsWith('…'))).toBe(true);
     });
+  });
+
+  it('celular: 12 meses em colunas mostram um a cada N, inteiros, sem "De…" (reteste 02/12, item 19)', () => {
+    const meses = [
+      'Jan/26',
+      'Fev/26',
+      'Mar/26',
+      'Abr/26',
+      'Mai/26',
+      'Jun/26',
+      'Jul/26',
+      'Ago/26',
+      'Set/26',
+      'Out/26',
+      'Nov/26',
+      'Dez/26',
+    ];
+    const { fixture, texts } = render({
+      data: meses.map((m, i) => ({ mes: m, v: 100 + i })),
+      categoryKey: 'mes',
+      series: serie,
+      orientation: 'columns',
+    });
+    (fixture.componentInstance as unknown as { size: { set(v: object): void } }).size.set({
+      w: 320,
+      h: 240,
+    });
+    fixture.detectChanges();
+    const rotulos = texts().filter((t) => /\/26$/.test(t) || t.endsWith('…'));
+    expect(rotulos.some((t) => t.endsWith('…'))).toBe(false);
+    expect(rotulos).toContain('Dez/26'); // o último (mês atual) sempre aparece
+    expect(rotulos.length).toBeLessThan(12);
+    expect(rotulos.length).toBeGreaterThan(1);
   });
 
   it('tela estreita não inverte as barras (largura nunca negativa)', () => {
