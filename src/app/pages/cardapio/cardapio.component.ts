@@ -215,6 +215,12 @@ export class CardapioComponent implements OnInit, OnDestroy {
   }
 
   /** Quanto do preço sobra depois do custo, em %; "—" enquanto o custo não foi informado. */
+  /** Reunião 07/12: quanto sobra de cada unidade, em R$ (preço − custo). */
+  protected margemReaisLabel(p: Prato): string {
+    if (!(p.cost > 0) || !(p.price > 0)) return '—';
+    return formatBRL(p.price - p.cost);
+  }
+
   protected margemLabel(p: Prato): string {
     if (!(p.cost > 0) || !(p.price > 0)) return '—';
     const pct = ((p.price - p.cost) / p.price) * 100;
@@ -347,7 +353,9 @@ export class CardapioComponent implements OnInit, OnDestroy {
       this.precoEditandoId.set(null);
       this.sugerido.set(null);
       this.toast.success(
-        preco === p.price ? `Preço de ${p.name} mantido.` : `Preço de ${p.name} atualizado.`,
+        preco === p.price
+          ? `Preço de ${p.name} mantido.`
+          : `Preço de ${p.name} atualizado. As vendas já lançadas continuam com o preço antigo.`,
       );
     } catch (err) {
       this.toast.error(this.svc.errorMessage(err));

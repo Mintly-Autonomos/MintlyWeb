@@ -184,6 +184,8 @@ export class VisaoGeralComponent implements OnInit {
 
   /** P.9: o gráfico principal mostra o resultado de cada mês (verde lucro, vermelho prejuízo). */
   protected graficoPrincipal = signal<'resultado' | 'linhas'>('resultado');
+  /** Reunião 07/12: "Como seu lucro se forma" começa recolhido na Visão geral. */
+  protected cascataAberta = signal(false);
   /** Reteste 18/11, item 12: o lucro de cada mês do Resultado (já com o imposto), não receita − despesa. */
   protected resultadoMensal = computed(() =>
     (this.data()?.cards.netProfit.history ?? []).map((h) => ({

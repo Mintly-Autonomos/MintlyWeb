@@ -39,6 +39,7 @@ import {
   impactoMes,
   precisaRevisar,
   quadranteDe,
+  motivoDoQuadrante,
   recalcular,
   tempoLabel,
 } from '../../services/cardapio.builder';
@@ -298,6 +299,12 @@ export class CardapioInterativoComponent {
     const i = this.item();
     const a = this.analise();
     return i ? quadranteDe(i, a.limiarQtd, a.margemMedia) : null;
+  });
+
+  protected motivoSel = computed(() => {
+    const i = this.item();
+    const a = this.analise();
+    return i ? motivoDoQuadrante(i, a.limiarQtd, a.margemMedia) : null;
   });
 
   /** P.9: filtro por categoria do cardápio ('' = todas). */

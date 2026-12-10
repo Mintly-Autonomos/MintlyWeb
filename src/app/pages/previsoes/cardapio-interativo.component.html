@@ -147,7 +147,8 @@
                 O preço sugerido já está no simulador abaixo. É só uma simulação: nada muda no
                 Cardápio.
               } @else if (sugestaoNoSimulador()) {
-                O prato está no simulador abaixo: a curva de lucro mostra por que manter o preço.
+                O prato está no simulador abaixo: a curva de margem de contribuição mostra por que
+                manter o preço.
               } @else {
                 Para simular este prato aqui, cadastre o custo e as vendas dele no Cardápio.
               }
@@ -183,6 +184,12 @@
                 }}</app-chip>
               }
             </div>
+            <!-- Reunião 07/12: dizer POR QUE o prato está no grupo, com os números da conta. -->
+            @if (motivoSel(); as m) {
+              <p class="-mt-2 text-[12px] text-muted-foreground" data-testid="motivo-quadrante">
+                {{ m }}
+              </p>
+            }
 
             @if (revisar(pratoSel()!)) {
               <div
@@ -337,10 +344,10 @@
                 "
               >
                 @if (impacto() === 0) {
-                  Sem mudança no lucro do mês.
+                  Sem mudança na margem de contribuição do mês.
                 } @else {
-                  ≈ {{ impacto() > 0 ? '+' : '−' }}{{ fmtBRL(Math.abs(impacto())) }}/mês no lucro do
-                  prato, já contando a mudança nas vendas.
+                  ≈ {{ impacto() > 0 ? '+' : '−' }}{{ fmtBRL(Math.abs(impacto())) }}/mês na margem
+                  de contribuição do prato, já contando a mudança nas vendas.
                 }
               </div>
               @if (riscoSel()) {
@@ -356,14 +363,19 @@
 
             @if (curva(); as cv) {
               <div data-testid="curva-lucro">
-                <div class="text-[12.5px] font-semibold text-foreground/80 mb-1">
-                  Lucro do prato por mês × preço
+                <div
+                  class="text-[12.5px] font-semibold text-foreground/80 mb-1 flex items-center gap-1"
+                >
+                  Margem de contribuição do prato por mês × preço
+                  <app-hint
+                    text="Margem de contribuição = (preço − custo do prato) × unidades vendidas no mês. É o que o prato deixa para pagar as despesas fixas (aluguel, salários) e o lucro; não é o lucro final."
+                  />
                 </div>
                 <svg
                   viewBox="0 0 320 120"
                   class="w-full h-[120px]"
                   role="img"
-                  aria-label="Lucro do prato em cada preço"
+                  aria-label="Margem de contribuição do prato em cada preço"
                 >
                   @if (cv.zona) {
                     <rect
@@ -406,8 +418,8 @@
                       style="background: var(--success)"
                     ></span
                     ><span data-testid="preco-maior-lucro"
-                      >Preço de maior lucro nesta faixa: {{ fmtBRL(cv.melhor.preco) }} (≈
-                      {{ fmtBRL(cv.melhor.lucro) }}/mês de lucro no prato)</span
+                      >Preço de maior margem nesta faixa: {{ fmtBRL(cv.melhor.preco) }} (≈
+                      {{ fmtBRL(cv.melhor.lucro) }}/mês de margem de contribuição)</span
                     ></span
                   >
                   <span class="inline-flex items-center gap-1.5"
@@ -429,13 +441,13 @@
                 </div>
                 @if (otimo(); as ot) {
                   <div class="mt-1 text-[11.5px] text-muted-foreground" data-testid="preco-otimo">
-                    Com elasticidade {{ fmtE(elasticidadeSel()) }}, o preço de maior lucro é
-                    {{ fmtBRL(ot) }} (custo × e ÷ (e + 1)).
+                    Com elasticidade {{ fmtE(elasticidadeSel()) }}, o preço de maior margem de
+                    contribuição é {{ fmtBRL(ot) }} (custo × e ÷ (e + 1)).
                   </div>
                 } @else {
                   <div class="mt-1 text-[11.5px] text-muted-foreground" data-testid="preco-otimo">
                     Com clientes pouco sensíveis (elasticidade acima de −1), subir o preço sempre
-                    aumenta o lucro na conta, mas o risco de perder clientes cresce.
+                    aumenta a margem na conta, mas o risco de perder clientes cresce.
                   </div>
                 }
               </div>

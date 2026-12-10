@@ -101,22 +101,20 @@ describe('CardapioComponent', () => {
     expect(text()).toContain('R$ 12,00');
   });
 
-  it('mostra a margem só em porcentagem, e traço enquanto não há custo', () => {
+  it('mostra a margem em R$ e em % em colunas separadas, e traço enquanto não há custo (reunião 07/12)', () => {
     const { root, text } = render([
       prato({}),
       prato({ id: 'p2', name: 'Suco', cost: 0, price: 8, category: null }),
     ]);
-    // 20 de preço e 12 de custo: sobram 40% do preço.
+    // 20 de preço e 12 de custo: sobram R$ 8,00 por unidade, 40% do preço.
     expect(text()).toContain('40%');
-    expect(text()).not.toContain('R$ 8,00 (40%)');
-    const linhaFrango = Array.from(root.querySelectorAll('tr')).find((r) =>
-      r.textContent?.includes('Frango Original'),
-    );
-    expect(linhaFrango?.textContent).not.toMatch(/R\$ 8,00/);
+    expect(text()).toContain('Margem (R$)');
+    expect(root.querySelector('[data-testid="margem-rs-p1"]')?.textContent).toMatch(/R\$\s?8,00/);
+    expect(root.querySelector('[data-testid="margem-rs-p2"]')?.textContent?.trim()).toBe('—');
     const linhaSuco = Array.from(root.querySelectorAll('tr')).find((r) =>
       r.textContent?.includes('Suco'),
     );
-    expect(linhaSuco?.textContent).not.toContain('%');
+    expect(linhaSuco?.textContent).not.toMatch(/\d%/);
   });
 
   it('a busca filtra por nome ou categoria, sem acento, e diz quantos aparecem', () => {
@@ -185,13 +183,20 @@ describe('CardapioComponent', () => {
     expect(svc.changePrice).toHaveBeenCalledWith('p1', 22);
   });
 
-  it('mudar preço grava pelo endpoint de preço', async () => {
+  it('mudar preço grava pelo endpoint de preço e avisa que as vendas antigas não mudam (reunião 07/12)', async () => {
     const p = prato({});
-    const { c, svc } = render([p]);
+    const { c, svc, toast, fixture, root } = render([p]);
     c.iniciarPreco(p);
+    fixture.detectChanges();
+    expect(root.querySelector('[data-testid="aviso-preco-novo"]')?.textContent).toContain(
+      'As já lançadas ficam com o preço da época',
+    );
     c.precoEditado.set('25,90');
     await c.salvarPreco(p);
     expect(svc.changePrice).toHaveBeenCalledWith('p1', 25.9);
+    expect(toast.success).toHaveBeenCalledWith(
+      expect.stringContaining('As vendas já lançadas continuam com o preço antigo'),
+    );
   });
 
   describe('pratos inativos ficam escondidos', () => {

@@ -11,6 +11,7 @@ import {
   precisaRevisar,
   recalcular,
   tempoLabel,
+  motivoDoQuadrante,
   toPrato,
   aplicarVendidos,
 } from './cardapio.builder';
@@ -310,5 +311,18 @@ describe('aplicarVendidos (vendidos no mês vêm das vendas)', () => {
     expect(r).toBe(pratos);
     expect(r[0].soldPerMonth).toBe(99);
     expect(r[0].vendidosDasVendas).toBeUndefined();
+  });
+});
+
+describe('motivoDoQuadrante (reunião 07/12)', () => {
+  it('diz as vendas contra o mínimo e a margem contra a média, com os números', () => {
+    const t = motivoDoQuadrante({ qtd: 42, margem: 12.5 }, 28, 9.8);
+    expect(t).toContain('Vendeu 42 em 30 dias, acima do mínimo de 28');
+    expect(t).toMatch(/sobram R\$\s?12,50 por unidade, acima da média de R\$\s?9,80/);
+  });
+  it('abaixo nos dois', () => {
+    const t = motivoDoQuadrante({ qtd: 3, margem: 2 }, 27.3, 9.8);
+    expect(t).toContain('abaixo do mínimo de 28');
+    expect(t).toContain('abaixo da média');
   });
 });
