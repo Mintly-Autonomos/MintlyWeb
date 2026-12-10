@@ -142,15 +142,20 @@
           text="Caixa de hoje mais o que já está lançado (a receber e a pagar), dia a dia. Vendas e custos que ainda não foram lançados não entram: para isso, veja Previsões, que estima as vendas pelo seu histórico (o quadro Como prevemos diz qual período foi usado)."
         />
       </div>
-      <app-area-chart
-        [data]="serie()"
-        categoryKey="rotulo"
-        [series]="areaSeries()"
-        [valueFormatter]="abrev"
-        [zeroLine]="true"
-        [todayLabel]="hojeRotulo()"
-        [dots]="dots()"
-      />
+      <div class="h-full flex flex-col">
+        <div class="flex-1 min-h-0">
+          <app-area-chart
+            [data]="serie()"
+            categoryKey="rotulo"
+            [series]="areaSeries()"
+            [valueFormatter]="abrev"
+            [zeroLine]="true"
+            [todayLabel]="hojeRotulo()"
+            [dots]="dots()"
+          />
+        </div>
+        <app-chart-legend class="mt-2" [items]="legendaProjecao()" />
+      </div>
     </app-chart-card>
 
     <!-- 5 — Entradas vs Saídas -->
@@ -179,6 +184,7 @@
             />
           </app-serie-periodo>
         </div>
+        <app-chart-legend class="mt-2" [items]="legendaBlocos" />
         @if (saldosDosBlocos().length > 0) {
           <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px]" data-testid="saldo-blocos">
             <span class="text-muted-foreground">Saldo no fim:</span>
