@@ -328,13 +328,6 @@
                         [attr.aria-label]="'Novo preço de ' + p.name"
                         [class]="inputClass + ' w-24 max-sm:w-full !h-8 text-right'"
                       />
-                      <!-- Reunião 07/12: deixar claro que o preço novo não reescreve as vendas antigas. -->
-                      <span
-                        class="block mt-1 text-[11px] text-muted-foreground text-right max-sm:text-left whitespace-normal max-w-[180px] max-sm:max-w-none"
-                        data-testid="aviso-preco-novo"
-                        >Vale para as próximas vendas. As já lançadas ficam com o preço da
-                        época.</span
-                      >
                     } @else {
                       {{ fmtBRL(p.price) }}
                     }
@@ -458,6 +451,21 @@
                   }
                 </td>
               </tr>
+              <!-- Reunião 07/12: o preço novo não reescreve as vendas antigas. Numa linha própria, na largura
+                   da tabela (dentro da coluna do preço ficava espremido em 5 linhas). -->
+              @if (precoEditandoId() === p.id) {
+                <tr class="!border-t-0 max-sm:flex">
+                  <td colspan="9" class="px-3 pb-3 pt-0 max-sm:w-full">
+                    <span
+                      class="sticky left-3 inline-flex items-start gap-1.5 text-[12px] text-muted-foreground"
+                      data-testid="aviso-preco-novo"
+                    >
+                      <app-icon name="info" [style]="{ fontSize: '15px' }" />
+                      Vale para as próximas vendas. As já lançadas ficam com o preço da época.
+                    </span>
+                  </td>
+                </tr>
+              }
             }
           </tbody>
         </table>

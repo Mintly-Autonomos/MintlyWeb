@@ -191,6 +191,9 @@ describe('CardapioComponent', () => {
     expect(root.querySelector('[data-testid="aviso-preco-novo"]')?.textContent).toContain(
       'As já lançadas ficam com o preço da época',
     );
+    // Numa linha própria, na largura da tabela (não espremido na coluna do preço).
+    const td = root.querySelector('[data-testid="aviso-preco-novo"]')!.closest('td')!;
+    expect(td.colSpan).toBe(root.querySelectorAll('thead th').length);
     c.precoEditado.set('25,90');
     await c.salvarPreco(p);
     expect(svc.changePrice).toHaveBeenCalledWith('p1', 25.9);
