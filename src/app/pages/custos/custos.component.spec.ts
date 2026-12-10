@@ -102,6 +102,25 @@ describe('CustosComponent — Para onde está indo seu dinheiro', () => {
     expect(fixture.nativeElement.textContent).not.toContain('As setas mostram quanto cada item');
   });
 
+  it('% do grupo segue o botão: fatia dos custos em R$, % do faturamento em "% da receita" (reteste 02/12, item 4)', () => {
+    const { fixture, root } = render();
+    const pct = () => root.querySelector('[data-testid="grupo-pct-outras"]')!.textContent!.trim();
+    // Sem grupo do DRE, as duas categorias caem em "Outras": 100% dos custos listados.
+    expect(pct()).toMatch(/^100/);
+    expect(root.querySelector('[data-testid="grupo-pct-legenda"]')!.textContent).toContain(
+      'total de custos',
+    );
+    (fixture.componentInstance as unknown as { valueMode: { set(v: string): void } }).valueMode.set(
+      'pct',
+    );
+    fixture.detectChanges();
+    // 15.951,77 de custos ÷ 8.130 de faturamento = 196%.
+    expect(pct()).toMatch(/^196/);
+    expect(root.querySelector('[data-testid="grupo-pct-legenda"]')!.textContent).toContain(
+      'faturamento',
+    );
+  });
+
   it('categoria com itens continua abrindo e mostra os itens', () => {
     const { fixture, rowButton } = render();
     const fornecedor = rowButton('Fornecedor');
