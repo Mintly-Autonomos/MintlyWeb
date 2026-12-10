@@ -228,6 +228,20 @@ describe('reteste 22/11: taxas e sazonalidade iguais às outras telas', () => {
     expect(d.receitaLiquida).toBe(820.2);
   });
 
+  it('o líquido dos canais soma o líquido do topo, com as taxas lançadas repartidas (reteste 02/12, item 23)', () => {
+    const movs = [
+      mov({ date: '2026-10-10', gross: 3000, net: 3000, canal: 'salao' }),
+      mov({ date: '2026-10-11', gross: 1000, net: 800, canal: 'delivery' }),
+    ];
+    const d = buildReceitas(movs, win, 0.06, new Map(), {
+      taxasLancadas: [{ date: '2026-10-05', valor: 200 }],
+    });
+    const somaCanais = d.canais.reduce((a, c) => a + c.liquida, 0);
+    expect(somaCanais).toBeCloseTo(d.receitaLiquida, 1);
+    // 200 de taxa lançada: 150 no salão (3/4 da receita) e 50 no delivery.
+    expect(d.canais[0].liquida).toBeCloseTo(3000 - 180 - 150, 2);
+  });
+
   it('T3: a sazonalidade usa todas as vendas pelo dia da venda, não só as recebidas', () => {
     const recebida = mov({ date: '2026-10-20', saleDate: '2026-10-20', gross: 100, net: 100 });
     const aReceber = mov({ date: '2026-11-05', saleDate: '2026-10-28', gross: 50, net: 50 });

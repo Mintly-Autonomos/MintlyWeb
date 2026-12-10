@@ -426,7 +426,24 @@ export class MovimentacoesService {
     return apiErrorInfo(err).status;
   }
 
-  async refresh(): Promise<void> {
+  /** A carga em andamento: quem abre a tela junto (Movimentações + Cardápio) espera a mesma, sem pedir de novo. */
+  private emAndamento: Promise<void> | null = null;
+
+  /**
+   * Reteste 02/12, item 24: ao abrir Movimentações, a tela e o Cardápio pediam todas as páginas, cada um a sua vez
+   * (o dobro de chamadas). Agora quem chega durante uma carga espera a mesma. `forcar` (depois de criar, editar ou
+   * excluir) começa uma nova, para não devolver a lista de antes da mudança.
+   */
+  async refresh(forcar = false): Promise<void> {
+    if (this.emAndamento && !forcar) return this.emAndamento;
+    const carga = this.carregar().finally(() => {
+      if (this.emAndamento === carga) this.emAndamento = null;
+    });
+    this.emAndamento = carga;
+    return carga;
+  }
+
+  private async carregar(): Promise<void> {
     this.loading.set(true);
     try {
       if (environment.useMocks) {
@@ -490,7 +507,7 @@ export class MovimentacoesService {
         updatedBy: this.by,
         updatedAt: now,
       });
-      await this.refresh();
+      await this.refresh(true);
       return;
     }
 
@@ -518,7 +535,7 @@ export class MovimentacoesService {
       if (this.statusOf(err) === 409) throw new DuplicateMovementError();
       throw err;
     }
-    await this.refresh();
+    await this.refresh(true);
   }
 
   /** direction é imutável — não faz parte do corpo de update. */
@@ -541,7 +558,7 @@ export class MovimentacoesService {
       mov.notes = input.notes;
       mov.updatedBy = this.by;
       mov.updatedAt = new Date().toISOString();
-      await this.refresh();
+      await this.refresh(true);
       return;
     }
 
@@ -562,7 +579,7 @@ export class MovimentacoesService {
       ...(input.dueDate ? { dueDate: input.dueDate } : {}),
     } satisfies UpdateMovementRequest;
     await this.call((headers) => this.movementClient.updateMovement(id, body, headers));
-    await this.refresh();
+    await this.refresh(true);
   }
 
   async changeStatus(id: string, status: MovStatus, settledAt?: string): Promise<void> {
@@ -577,14 +594,14 @@ export class MovimentacoesService {
         mov.updatedBy = this.by;
         mov.updatedAt = new Date().toISOString();
       }
-      await this.refresh();
+      await this.refresh(true);
       return;
     }
 
     await this.call((headers) =>
       this.movementClient.changeStatus(id, fromMovStatus(status), headers, { settledAt }),
     );
-    await this.refresh();
+    await this.refresh(true);
   }
 
   /** Lê o .xlsx de verdade no front — não existe endpoint de upload/parse no back. */
@@ -609,7 +626,7 @@ export class MovimentacoesService {
   ): Promise<ImportMovementsResult> {
     if (environment.useMocks) {
       const result = await this.fetchConfirmMock(items);
-      await this.refresh();
+      await this.refresh(true);
       return result;
     }
 
@@ -700,7 +717,7 @@ export class MovimentacoesService {
       );
     }
     const inserted = result.results.map((r) => toMovement(r.movement!));
-    await this.refresh();
+    await this.refresh(true);
     return {
       insertedCount: inserted.length,
       items: inserted,

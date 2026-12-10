@@ -52,6 +52,20 @@ describe('MovimentacoesService: carrega TODAS as páginas (antes parava em 500)'
     flags.useMocks = false;
   });
 
+  it('duas telas pedindo juntas esperam a mesma carga (reteste 02/12, item 24)', async () => {
+    const { svc, list } = montar([[raw('1', '2026-11-01')], [raw('2', '2026-10-01')]]);
+    await Promise.all([svc.refresh(), svc.refresh()]);
+    expect(list).toHaveBeenCalledTimes(2); // 2 páginas, uma vez só (antes: 4)
+  });
+
+  it('depois de gravar (forçar), começa uma carga nova mesmo com outra em andamento', async () => {
+    const { svc, list } = montar([[raw('1', '2026-11-01')]]);
+    await Promise.all([svc.refresh(), svc.refresh(true)]);
+    expect(list).toHaveBeenCalledTimes(2);
+    await svc.refresh();
+    expect(list).toHaveBeenCalledTimes(3); // terminada a carga, a próxima pede de novo
+  });
+
   it('pede a 1ª página, vê quantas existem e busca as outras', async () => {
     const p1 = [raw('1', '2026-11-01'), raw('2', '2026-10-01')];
     const p2 = [raw('3', '2026-09-01')];
