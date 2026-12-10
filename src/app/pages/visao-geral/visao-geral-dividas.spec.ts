@@ -86,3 +86,13 @@ describe('Visão geral: texto da Saúde (reteste 18/11, item 14)', () => {
     expect(c.scoreResumo()).toContain('Fique de olho em tendência de vendas');
   });
 });
+
+describe('Visão geral: "Como seu lucro se forma" recolhido (reunião 07/12)', () => {
+  it('começa recolhido e abre pelo botão', () => {
+    TestBed.resetTestingModule();
+    const c = montar([]) as unknown as { cascataAberta: { (): boolean; set(v: boolean): void } };
+    expect(c.cascataAberta()).toBe(false);
+    c.cascataAberta.set(true);
+    expect(c.cascataAberta()).toBe(true);
+  });
+});

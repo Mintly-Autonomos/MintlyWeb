@@ -195,7 +195,7 @@ const M = { top: 18, right: 24, bottom: 44, left: 64 };
             font-size="11"
             fill="var(--muted-foreground)"
           >
-            Lucra pouco ↑ lucra bem
+            Margem por unidade (R$) ↑
           </text>
 
           <!-- preço atual (fantasma) enquanto se simula -->

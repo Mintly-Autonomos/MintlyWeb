@@ -282,6 +282,28 @@ export function analisar(
   return { itens, mediaQtd, limiarQtd, margemMedia, grupos };
 }
 
+/**
+ * Reunião 07/12: por que o prato está no grupo, com os números da conta (vendas contra o mínimo para ser popular,
+ * margem por unidade contra a média do cardápio).
+ */
+export function motivoDoQuadrante(
+  i: Pick<ItemAnalise, 'qtd' | 'margem'>,
+  limiarQtd: number,
+  margemMedia: number,
+): string {
+  const fmt = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const minimo = Math.ceil(limiarQtd);
+  const vendas =
+    i.qtd >= limiarQtd
+      ? `Vendeu ${i.qtd} em 30 dias, acima do mínimo de ${minimo} para ser popular (70% da média dos pratos)`
+      : `Vendeu ${i.qtd} em 30 dias, abaixo do mínimo de ${minimo} para ser popular (70% da média dos pratos)`;
+  const margem =
+    i.margem >= margemMedia
+      ? `sobram ${fmt(i.margem)} por unidade, acima da média de ${fmt(margemMedia)} do cardápio`
+      : `sobram ${fmt(i.margem)} por unidade, abaixo da média de ${fmt(margemMedia)} do cardápio`;
+  return `${vendas}; ${margem}.`;
+}
+
 /** Impacto no lucro do mês de trocar o preço (P.6: com o volume que o simulado já traz). */
 export function impactoMes(simulado: ItemAnalise, original: ItemAnalise): number {
   return simulado.margem * simulado.qtd - original.margem * original.qtd;

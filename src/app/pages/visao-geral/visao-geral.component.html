@@ -400,28 +400,58 @@
         }
       </app-chart-card>
 
-      <app-chart-card
-        title="Como seu lucro se forma"
-        [loading]="loading()"
-        [height]="340"
-        [empty]="semMovimento()"
-        emptyIcon="waterfall_chart"
-        emptyTitle="Seu lucro vai aparecer aqui"
-        emptyDescription="Com vendas e despesas registradas, mostramos do que entrou até o que sobrou, passo a passo."
-      >
-        <span slot="title-extra"><app-hint [text]="h.cascataResultado" /></span>
-        <app-button slot="empty-action" icon="point_of_sale" (clicked)="lancar('entrada')"
-          >Lançar venda</app-button
+      <!-- Reunião 07/12: na Visão geral a cascata fica recolhida atrás de um botão (no Resultado, aberta). -->
+      @if (!cascataAberta()) {
+        <div
+          class="m3-card rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3"
+          data-testid="cascata-recolhida"
         >
-        <app-button
-          slot="empty-action"
-          variant="tonal"
-          icon="receipt_long"
-          (clicked)="lancar('saida')"
-          >Lançar despesa</app-button
+          <div>
+            <h3 class="text-[15px] font-bold tracking-tight">Como seu lucro se forma</h3>
+            <p class="text-[12.5px] text-muted-foreground mt-0.5">
+              Do que entrou até o que sobrou, passo a passo.
+            </p>
+          </div>
+          <app-button
+            variant="tonal"
+            icon="expand_more"
+            data-testid="abrir-cascata"
+            (clicked)="cascataAberta.set(true)"
+            >Ver passo a passo</app-button
+          >
+        </div>
+      } @else {
+        <app-chart-card
+          title="Como seu lucro se forma"
+          [loading]="loading()"
+          [height]="340"
+          [empty]="semMovimento()"
+          emptyIcon="waterfall_chart"
+          emptyTitle="Seu lucro vai aparecer aqui"
+          emptyDescription="Com vendas e despesas registradas, mostramos do que entrou até o que sobrou, passo a passo."
         >
-        <app-profit-bridge [data]="waterfall()" />
-      </app-chart-card>
+          <span slot="title-extra"><app-hint [text]="h.cascataResultado" /></span>
+          <app-button slot="empty-action" icon="point_of_sale" (clicked)="lancar('entrada')"
+            >Lançar venda</app-button
+          >
+          <app-button
+            slot="empty-action"
+            variant="tonal"
+            icon="receipt_long"
+            (clicked)="lancar('saida')"
+            >Lançar despesa</app-button
+          >
+          <app-button
+            slot="action"
+            variant="text"
+            icon="expand_less"
+            data-testid="fechar-cascata"
+            (clicked)="cascataAberta.set(false)"
+            >Recolher</app-button
+          >
+          <app-profit-bridge [data]="waterfall()" />
+        </app-chart-card>
+      }
     </div>
 
     <!-- 7 — Ações rápidas -->
