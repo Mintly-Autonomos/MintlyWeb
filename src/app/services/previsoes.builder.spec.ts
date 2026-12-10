@@ -437,3 +437,46 @@ describe('imposto do Simples sobre a venda bruta (reteste 24/11)', () => {
     expect(simular(AJUSTES_ZERO, 30, base).resultado.impostos).toBe(60);
   });
 });
+
+describe('compras de insumo pendentes (reteste 02/12, item 1)', () => {
+  // Hanami: R$ 30 mil vendidos no mês e R$ 10 mil de insumos comprados a prazo (pendentes), com vencimento no
+  // horizonte. O ritmo "à vista" de insumos é zero e o que falta lançar no mês também.
+  const base = buildBase(
+    [
+      mov({ valor: 30_000 }),
+      mov({
+        tipo: 'out',
+        valor: 10_000,
+        variavel: 1,
+        pendente: true,
+        aVista: false,
+        date: addDays(HOJE, 3),
+        lancamento: addDays(HOJE, -2),
+      }),
+    ],
+    0,
+    0,
+    HOJE,
+  );
+  const lucro = (a: Partial<typeof AJUSTES_ZERO>) =>
+    simular({ ...AJUSTES_ZERO, ...a }, 30, base).resultado.lucro;
+
+  it('a proporção de insumo sobre as vendas conta a compra pendente', () => {
+    expect(base.custoVarPct).toBeCloseTo(1 / 3, 6);
+  });
+
+  it('custo dos ingredientes +30% tira 30% do insumo das vendas do período', () => {
+    // 30 mil de vendas previstas × 1/3 de insumo × 30% = R$ 3.000 a menos (antes: R$ 0,00).
+    expect(lucro({}) - lucro({ custo: 30 })).toBeCloseTo(3000, 1);
+  });
+
+  it('vender 30% a mais também gasta 30% a mais de ingrediente', () => {
+    // +9 mil de vendas − 3 mil de insumo = +6 mil (antes: +9 mil, como se o ingrediente viesse de graça).
+    expect(lucro({ volume: 30 }) - lucro({})).toBeCloseTo(6000, 1);
+  });
+
+  it('baixar o preço com mais vendas pela elasticidade não sobe o lucro de graça', () => {
+    // −20% de preço e +40% de vendas: receita 30 mil × 0,8 × 1,4 = 33,6 mil (+3,6 mil); insumo +40% = +4 mil.
+    expect(lucro({ preco: -20, volume: 40 }) - lucro({})).toBeCloseTo(-400, 1);
+  });
+});
