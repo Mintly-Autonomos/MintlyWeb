@@ -42,6 +42,25 @@ export function grupoDe(item: Pick<ExpenseItem, 'kind' | 'dreGroup' | 'name'>): 
   return 'outras';
 }
 
+/**
+ * Reteste 02/12, item 13: o que vale checar quando uma despesa sobe, pelo tipo dela. Antes era sempre "preço ou
+ * consumo", que não faz sentido para salários ou aluguel.
+ */
+export function dicaDaAnomalia(grupo: GrupoCusto, categoria: string): string {
+  switch (grupo) {
+    case 'cmv':
+      return `Vale checar o preço dos fornecedores, o desperdício e as porções em ${categoria}.`;
+    case 'pessoal':
+      return 'Vale checar horas extras, contratações, reajustes ou pagamentos fora do mês (13º, férias).';
+    case 'taxas':
+      return 'Vale checar as taxas cobradas pelos apps e pela maquininha e quanto foi vendido por eles.';
+    case 'impostos':
+      return 'Vale conferir a base de cálculo com o contador: o imposto costuma acompanhar as vendas.';
+    default:
+      return `Vale conferir se foi um gasto pontual ou se ${categoria} ficou mais caro de vez.`;
+  }
+}
+
 export type LinhaGrupos = { mes: string; total: number; semDetalhe: number } & Record<
   GrupoCusto,
   number

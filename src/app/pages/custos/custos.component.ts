@@ -19,7 +19,14 @@ import { CmvAvisoComponent, DespesaForaDoCmv } from '../../shared/cmv-aviso.comp
 import { formatBRL, fmtMonthLong, fmtMonthShort, formatCompact } from '../../shared/format';
 import { MONTH_OPTS, MonthOpt, defaultMonthOpt, monthStr } from '../../shared/month-select';
 import { StackedBarsComponent, StackedSeries } from '../../shared/stacked-bars.component';
-import { GRUPOS, SEM_DETALHE, custosPorGrupo, grupoDe, percentuaisMensais } from './custos-grupos';
+import {
+  GRUPOS,
+  SEM_DETALHE,
+  custosPorGrupo,
+  dicaDaAnomalia,
+  grupoDe,
+  percentuaisMensais,
+} from './custos-grupos';
 
 const pctFmt = (v: number) => `${v.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
 
@@ -141,6 +148,8 @@ export class CustosComponent implements OnInit {
   /** As linhas da tabela, em grupos (CMV, mão de obra, taxas, impostos, outras), na ordem do maior total. */
   protected gruposTabela = computed(() => {
     const total = this.totalLinhas() || 1;
+    const receita = this.data()?.revenue.current || 1;
+    const emReceita = this.valueMode() === 'pct';
     return GRUPOS.map((g) => {
       const itens = this.linhas().filter((l) => grupoDe(l) === g.key);
       const soma = itens.reduce((a, l) => a + l.amount, 0);
@@ -150,7 +159,10 @@ export class CustosComponent implements OnInit {
         cor: g.cor,
         itens,
         total: soma,
-        pct: (soma / total) * 100,
+        // Reteste 02/12, item 4: em "% da receita" o grupo também é % da receita (antes era sempre a fatia do
+        // total de custos, sem dizer); em R$, a fatia dos custos, com a legenda dizendo isso.
+        pct: emReceita ? (soma / receita) * 100 : (soma / total) * 100,
+        pctTitulo: emReceita ? 'do faturamento do mês' : 'dos custos listados',
       };
     })
       .filter((g) => g.itens.length > 0)
@@ -247,6 +259,22 @@ export class CustosComponent implements OnInit {
   toggleCat(key: string): void {
     this.openCat.set(this.openCat() === key ? null : key);
     this.subDestaque.set(null);
+  }
+
+  /** Texto do alerta de despesa acima do normal, com a dica pelo tipo de custo. */
+  protected textoAlerta(a: {
+    itemKey: string;
+    name: string;
+    categoryName: string;
+    excess: number;
+    pctAbove: number;
+  }): string {
+    const item = this.data()?.items.find((i) => i.key === a.itemKey);
+    const grupo = item ? grupoDe(item) : 'outras';
+    return (
+      `Você gastou cerca de ${formatBRL(a.excess)} a mais com ${a.name.toLowerCase()} do que o normal dos ` +
+      `últimos meses (+${(a.pctAbove * 100).toFixed(0)}%). ${dicaDaAnomalia(grupo, a.categoryName)}`
+    );
   }
 
   abrirAlerta(itemKey: string, subitemKey: string | null): void {

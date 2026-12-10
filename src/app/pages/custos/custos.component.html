@@ -133,17 +133,7 @@
             <app-insight-card
               severity="atencao"
               [title]="a.name + ' acima do normal'"
-              [description]="
-                'Você gastou cerca de ' +
-                fmtBRL(a.excess) +
-                ' a mais com ' +
-                a.name.toLowerCase() +
-                ' do que o normal dos últimos meses (+' +
-                (a.pctAbove * 100).toFixed(0) +
-                '%). Vale checar preço ou consumo em ' +
-                a.categoryName +
-                '.'
-              "
+              [description]="textoAlerta(a)"
               action="Ver detalhes"
               (actionClick)="abrirAlerta(a.itemKey, a.subitemKey)"
             />
@@ -207,6 +197,13 @@
       }
 
       <div class="mt-4 space-y-2">
+        <p class="text-[12px] text-muted-foreground" data-testid="grupo-pct-legenda">
+          {{
+            valueMode() === 'pct'
+              ? 'O % de cada grupo é sobre o faturamento do mês.'
+              : 'O % de cada grupo é a fatia dele no total de custos listados.'
+          }}
+        </p>
         <!-- P.9: agrupado em CMV, mão de obra, taxas, impostos e outras; cada grupo abre e fecha -->
         @for (g of gruposTabela(); track g.key) {
           <button
@@ -222,9 +219,13 @@
               >· {{ g.itens.length }} {{ g.itens.length === 1 ? 'categoria' : 'categorias' }}</span
             >
             <span class="ml-auto text-[13px] font-bold tabular-nums">{{ fmtBRL(g.total) }}</span>
-            <span class="text-[12px] text-muted-foreground tabular-nums w-12 text-right">{{
-              pctFmt(g.pct)
-            }}</span>
+            <span
+              class="text-[12px] text-muted-foreground tabular-nums w-12 text-right"
+              [title]="pctFmt(g.pct) + ' ' + g.pctTitulo"
+              [attr.aria-label]="pctFmt(g.pct) + ' ' + g.pctTitulo"
+              [attr.data-testid]="'grupo-pct-' + g.key"
+              >{{ pctFmt(g.pct) }}</span
+            >
             <app-icon
               [name]="grupoAberto(g.key) ? 'expand_less' : 'expand_more'"
               [style]="{ fontSize: '18px' }"

@@ -85,7 +85,7 @@ export const PAGE_STEPS: Record<string, TourStep[]> = {
     {
       target: 'para-onde',
       title: 'Para onde está indo seu dinheiro',
-      text: 'Cada categoria de custo com o valor, o peso na receita e se está subindo ou caindo. Filtre por variáveis ou fixos e compare com o mês anterior ou com a média de 3 meses.',
+      text: 'Cada categoria de custo, agrupada por tipo, com o valor (ou o % do faturamento, no botão "% da receita") e se está subindo ou caindo. Filtre por variáveis ou fixos e compare com o mês anterior ou com a média de 3 meses.',
     },
     {
       target: 'evolucao',

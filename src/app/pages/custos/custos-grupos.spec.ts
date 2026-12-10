@@ -1,7 +1,7 @@
 import { DreGroup } from 'mintly-lib';
 import { TestBed } from '@angular/core/testing';
 import { StackedBarsComponent } from '../../shared/stacked-bars.component';
-import { custosPorGrupo, grupoDe, percentuaisMensais } from './custos-grupos';
+import { custosPorGrupo, dicaDaAnomalia, grupoDe, percentuaisMensais } from './custos-grupos';
 
 // P.9 (tabela 13.3): Custos por grupo, mês a mês, e CMV % / custo primário %.
 
@@ -95,5 +95,19 @@ describe('StackedBarsComponent', () => {
       parseFloat(colunas[0].style.height),
     );
     expect(colunas[1].getAttribute('aria-label')).toContain('A 300, B 100 (total 400)');
+  });
+});
+
+describe('dicaDaAnomalia (reteste 02/12, item 13)', () => {
+  it('salário acima do normal não fala em "preço ou consumo"', () => {
+    const t = dicaDaAnomalia('pessoal', 'Salários');
+    expect(t).not.toMatch(/preço ou consumo/);
+    expect(t).toMatch(/horas extras/);
+  });
+  it('insumo fala de fornecedor e desperdício, com a categoria', () => {
+    expect(dicaDaAnomalia('cmv', 'Peixes')).toMatch(/fornecedores.*Peixes/);
+  });
+  it('outras despesas: pontual ou de vez', () => {
+    expect(dicaDaAnomalia('outras', 'Aluguel')).toMatch(/pontual.*Aluguel/);
   });
 });
