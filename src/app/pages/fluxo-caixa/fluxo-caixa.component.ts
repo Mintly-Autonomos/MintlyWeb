@@ -1,6 +1,8 @@
 import { Component, OnInit, signal, computed, inject } from '@angular/core';
 import { SeriePeriodoComponent } from '../../shared/serie-periodo.component';
 import { quandoTexto } from '../../shared/quando';
+import { alertaDoCaixa, pontoMenorSaldo } from './fluxo-alerta';
+import { ChartLegendComponent, LegendItem } from '../../shared/chart-legend.component';
 import { MovementDirection, MovementStatus } from 'mintly-lib';
 import {
   FluxoCaixaService,
@@ -88,6 +90,7 @@ export function acumulado(
   selector: 'app-fluxo-caixa',
   standalone: true,
   imports: [
+    ChartLegendComponent,
     SeriePeriodoComponent,
     IconComponent,
     ChipComponent,
@@ -146,6 +149,30 @@ export class FluxoCaixaComponent implements OnInit {
         ]
       : base;
   });
+  /** Reunião 07/12: legenda da Projeção (linhas e pontos). */
+  protected legendaProjecao = computed<LegendItem[]>(() => {
+    const d = this.data();
+    const itens: LegendItem[] = [
+      { name: 'Saldo realizado', color: 'var(--ocean)', kind: 'line' },
+      { name: 'Saldo previsto', color: 'var(--ocean)', kind: 'dashed' },
+    ];
+    if (this.caixaMinimo() > 0)
+      itens.push({ name: 'Caixa mínimo (reserva)', color: 'var(--error)', kind: 'dashed' });
+    if (d && grandesVencimentos(d).length > 0)
+      itens.push({ name: 'Grandes vencimentos', color: 'var(--error)', kind: 'dot' });
+    const menor = this.alerta() && d ? pontoMenorSaldo(d.lowestBalance, this.hoje()) : null;
+    if (menor)
+      itens.push({
+        name: 'Menor saldo',
+        color: menor.negativo ? 'var(--error)' : 'var(--warning)',
+        kind: 'dot',
+      });
+    return itens;
+  });
+  protected legendaBlocos: LegendItem[] = [
+    { name: 'Entradas', color: 'var(--mint)' },
+    { name: 'Saídas', color: 'var(--warning)' },
+  ];
   protected caixaMinimo = computed(() => this.data()?.safetyThreshold.value ?? 0);
 
   /** P.9: lista ou calendário dos vencimentos. */
@@ -188,30 +215,21 @@ export class FluxoCaixaComponent implements OnInit {
     const d = this.data();
     return d?.insights.find((i) => i.kind === 'criticalDay');
   });
-  protected alerta = computed(() => !!this.criticalInsight());
+  /** Reteste 02/12, item 2: apertado (abaixo do mínimo) ou negativo, com o menor saldo de verdade. */
+  protected alertaCaixa = computed(() => {
+    const d = this.data();
+    return d
+      ? alertaDoCaixa(d.projection, d.lowestBalance, this.criticalInsight(), this.hoje())
+      : null;
+  });
+  protected alerta = computed(() => !!this.alertaCaixa());
+  /** Dias até o caixa ficar abaixo do mínimo (destaca o grupo do dia na lista de vencimentos). */
   protected diaAperto = computed(() => {
     const c = this.criticalInsight();
     return c ? offsetFromIso(c.date) : 0;
   });
-  /** "hoje" / "amanhã" / "em 22/11 (daqui a 4 dias)" */
-  protected quandoAperta = computed(() => {
-    const c = this.criticalInsight();
-    return c ? quandoTexto(c.date, this.hoje()) : '';
-  });
-  protected alertaTitulo = computed(() =>
-    this.diaAperto() <= 0
-      ? 'Seu caixa já está abaixo do mínimo hoje'
-      : `Seu caixa vai ficar apertado ${this.quandoAperta()}`,
-  );
-  protected alertaTexto = computed(() => {
-    const c = this.criticalInsight();
-    if (!c) return '';
-    const saldo = formatBRL(c.balance);
-    const minimo = formatBRL(c.threshold);
-    return this.diaAperto() <= 0
-      ? `O saldo está em cerca de ${saldo}, abaixo do caixa mínimo de ${minimo}. Considere antecipar recebimentos ou renegociar prazos.`
-      : `Várias contas vencem juntas e seu caixa deve cair para cerca de ${saldo} ${this.quandoAperta()}, abaixo do caixa mínimo de ${minimo}. Considere antecipar recebimentos ou renegociar prazos.`;
-  });
+  protected alertaTitulo = computed(() => this.alertaCaixa()?.titulo ?? '');
+  protected alertaTexto = computed(() => this.alertaCaixa()?.texto ?? '');
   protected menorSaldoOffset = computed(() => {
     const d = this.data();
     return d ? offsetFromIso(d.lowestBalance.date) : 0;
@@ -249,7 +267,6 @@ export class FluxoCaixaComponent implements OnInit {
 
   protected dots = computed<AreaDot[]>(() => {
     const d = this.data();
-    const c = this.criticalInsight();
     if (!d) return [];
     const base: AreaDot[] = [{ atLabel: this.hojeRotulo(), key: 'real', color: 'var(--ocean)' }];
     // P.9: os grandes vencimentos (aluguel, 13º, DAS…) marcados na linha, para ver quando e por que o caixa aperta.
@@ -261,12 +278,13 @@ export class FluxoCaixaComponent implements OnInit {
         caption: `${v.title} ${formatBRL(v.amount)}`,
       });
     }
-    if (c) {
+    const menor = this.alerta() ? pontoMenorSaldo(d.lowestBalance, this.hoje()) : null;
+    if (menor) {
       base.push({
-        atLabel: formatDia(c.date),
+        atLabel: formatDia(menor.date),
         key: 'futuro',
-        color: 'var(--warning)',
-        caption: `menor saldo ~${formatBRL(c.balance)} · dia ${offsetFromIso(c.date)}`,
+        color: menor.negativo ? 'var(--error)' : 'var(--warning)',
+        caption: menor.caption,
       });
     }
     return base;
