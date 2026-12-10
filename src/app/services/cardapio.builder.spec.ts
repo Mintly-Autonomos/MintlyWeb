@@ -53,6 +53,7 @@ describe('textos de tempo', () => {
     expect(tempoLabel(0)).toBe('hoje');
     expect(tempoLabel(1)).toBe('há 1 dia');
     expect(tempoLabel(12)).toBe('há 12 dias');
+    expect(tempoLabel(30)).toBe('há 1 mês'); // reteste 02/12, item 14: era "há 0 meses"
     expect(tempoLabel(31)).toBe('há 1 mês');
     expect(tempoLabel(180)).toBe('há 5 meses');
   });

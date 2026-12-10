@@ -27,8 +27,8 @@ export const PAGE_STEPS: Record<string, TourStep[]> = {
     },
     {
       target: 'grafico-receita-custos',
-      title: 'Receita vs. custos',
-      text: 'Compara o que entrou com o que saiu nos últimos 6 meses e mostra a projeção do mês atual. Quando os custos passam da receita, o mês fecha no prejuízo.',
+      title: 'Resultado mês a mês',
+      text: 'O lucro de cada mês: verde é lucro, vermelho é prejuízo. Troque o período em Dia, Semana, Mês ou Ano, ou mude para Receita vs. Custos e despesas para ver as duas linhas.',
     },
     {
       target: 'acoes',
@@ -90,7 +90,7 @@ export const PAGE_STEPS: Record<string, TourStep[]> = {
     {
       target: 'evolucao',
       title: 'Evolução dos custos',
-      text: 'Os últimos 6 meses de custos e despesas, no total ou por categoria.',
+      text: 'Custos e despesas por grupo (insumos, mão de obra, taxas…) ao longo do tempo. Troque o período em Dia, Semana, Mês ou Ano.',
     },
   ],
   resultado: [
@@ -117,8 +117,8 @@ export const PAGE_STEPS: Record<string, TourStep[]> = {
     },
     {
       target: 'historico',
-      title: 'Últimos 6 meses',
-      text: 'As barras mostram o lucro de cada mês e a linha mostra a margem.',
+      title: 'Seu resultado mês a mês',
+      text: 'As barras mostram o lucro de cada mês e a linha mostra a margem. Escolha ver 6 ou 12 meses.',
     },
   ],
   previsoes: [
@@ -162,7 +162,7 @@ export const PAGE_STEPS: Record<string, TourStep[]> = {
     {
       target: 'filtros',
       title: 'Busca e filtros',
-      text: 'Procure por título e filtre por tipo, status, período e conta para achar qualquer lançamento.',
+      text: 'Procure por título e filtre por tipo, status e período para achar qualquer lançamento.',
     },
     {
       target: 'tabela',

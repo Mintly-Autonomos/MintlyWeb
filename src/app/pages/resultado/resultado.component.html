@@ -306,8 +306,14 @@
         title="Leitura do mês"
         [description]="'O que explica o resultado de ' + fmtMonthLong(d.referenceMonth) + '.'"
       />
+      @if (mesFuturo()) {
+        <p class="text-[13px] text-muted-foreground mb-3" data-testid="leitura-mes-futuro">
+          Este mês ainda não começou: os números são só o que já está lançado nele, por isso não
+          comparamos o lucro com outros meses.
+        </p>
+      }
       <div class="grid grid-cols-1 lg:grid-cols-2 auto-rows-fr gap-6">
-        @for (insight of d.insights; track insight.kind) {
+        @for (insight of insightsDoMes(); track insight.kind) {
           @switch (insight.kind) {
             @case ('profitChanged') {
               <app-insight-card

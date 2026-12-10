@@ -177,6 +177,15 @@ export class ResultadoComponent implements OnInit {
     const d = this.data();
     return !!d && d.referenceMonth > monthStr(0);
   });
+  /**
+   * Reteste 02/12, item 6: num mês que ainda não começou, "seu lucro cresceu R$ 6.300 em relação a…" compara só o
+   * que já está lançado com um mês inteiro e engana. Lá a comparação de lucro sai da Leitura do mês.
+   */
+  protected insightsDoMes = computed(() => {
+    const d = this.data();
+    if (!d) return [];
+    return this.mesFuturo() ? d.insights.filter((i) => i.kind !== 'profitChanged') : d.insights;
+  });
   /** Até 12 meses à frente, como a API aceita. */
   protected readonly mesMaximo = monthStr(12);
   /** Meses do gráfico de histórico: 6 ou 12. */
