@@ -238,7 +238,7 @@ export const COMMON_STEPS: TourStep[] = [
   {
     target: 'menu-lateral',
     title: 'Menu principal',
-    text: 'Aqui ficam todas as telas do Mintly. A tela em que você está aparece destacada.',
+    text: 'Aqui ficam todas as telas do Mintly: em cima, as de acompanhar e decidir; embaixo, a configuração e os lançamentos. A tela em que você está aparece destacada.',
   },
   {
     target: 'menu-celular',
