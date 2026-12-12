@@ -25,17 +25,62 @@ import { MinhaContaComponent } from '../pages/conta/minha-conta.component';
 import { ContaService } from '../services/conta.service';
 
 /** `report`: relatório; o perfil Operação (E.3) não vê. */
+/**
+ * Menu em dois grupos (pedido do Nathan, 12/12): primeiro as telas de acompanhar e decidir (relatórios), depois
+ * a configuração e os lançamentos. Quem não vê relatórios (perfil Operação) fica só com o segundo grupo.
+ */
+const NAV_GRUPOS = [
+  { titulo: 'Acompanhar e decidir', id: 'acompanhar' },
+  { titulo: 'Configuração', id: 'configuracao' },
+] as const;
+
 const NAV = [
-  { to: '/visao-geral', label: 'Visão Geral', icon: 'space_dashboard', report: true },
-  { to: '/fluxo-de-caixa', label: 'Fluxo de Caixa', icon: 'account_balance_wallet', report: true },
-  { to: '/receitas', label: 'Receitas', icon: 'trending_up', report: true },
-  { to: '/custos', label: 'Custos & Despesas', icon: 'trending_down', report: true },
-  { to: '/resultado', label: 'Resultado', icon: 'savings', report: true },
-  { to: '/previsoes', label: 'Previsões', icon: 'auto_graph', report: true },
-  { to: '/movimentacoes', label: 'Movimentações', icon: 'swap_horiz', report: false },
-  { to: '/cardapio', label: 'Cardápio', icon: 'restaurant_menu', report: false },
-  { to: '/contas', label: 'Contas Financeiras', icon: 'account_balance', report: false },
-  { to: '/categorias', label: 'Categorias', icon: 'category', report: false },
+  {
+    to: '/visao-geral',
+    label: 'Visão Geral',
+    icon: 'dashboard',
+    report: true,
+    grupo: 'acompanhar',
+  },
+  {
+    to: '/fluxo-de-caixa',
+    label: 'Fluxo de Caixa',
+    icon: 'account_balance_wallet',
+    report: true,
+    grupo: 'acompanhar',
+  },
+  { to: '/receitas', label: 'Receitas', icon: 'trending_up', report: true, grupo: 'acompanhar' },
+  {
+    to: '/custos',
+    label: 'Custos & Despesas',
+    icon: 'trending_down',
+    report: true,
+    grupo: 'acompanhar',
+  },
+  { to: '/resultado', label: 'Resultado', icon: 'paid', report: true, grupo: 'acompanhar' },
+  { to: '/previsoes', label: 'Previsões', icon: 'auto_awesome', report: true, grupo: 'acompanhar' },
+  {
+    to: '/contas',
+    label: 'Contas Financeiras',
+    icon: 'account_balance',
+    report: false,
+    grupo: 'configuracao',
+  },
+  {
+    to: '/categorias',
+    label: 'Categorias',
+    icon: 'category',
+    report: false,
+    grupo: 'configuracao',
+  },
+  { to: '/cardapio', label: 'Cardápio', icon: 'restaurant', report: false, grupo: 'configuracao' },
+  {
+    to: '/movimentacoes',
+    label: 'Movimentações',
+    icon: 'swap_horiz',
+    report: false,
+    grupo: 'configuracao',
+  },
 ] as const;
 
 /** Telas de relatório (as do `reportsGuard`). */
@@ -82,36 +127,43 @@ export const ehTelaDeRelatorio = (url: string): boolean =>
       </aside>
 
       <ng-template #navContent>
-        <div
-          class="px-3 mt-2 mb-1 text-[11px] uppercase tracking-wider text-muted-foreground/80 font-semibold"
-        >
-          Menu
-        </div>
-
-        <nav class="px-2 flex-1 space-y-1">
-          @for (item of navItems(); track item.to) {
-            <a
-              [routerLink]="item.to"
-              routerLinkActive="bg-mint-soft text-ocean"
-              [routerLinkActiveOptions]="{ exact: true }"
-              #rla="routerLinkActive"
-              (click)="menuOpen.set(false)"
-              class="group flex items-center gap-3 px-3 py-3 md:py-2.5 rounded-xl text-sm font-medium transition-colors text-foreground/75 hover:bg-muted hover:text-foreground"
+        <nav class="px-2 flex-1" aria-label="Navegação">
+          @for (g of navGrupos(); track g.id; let primeiro = $first) {
+            @if (!primeiro) {
+              <div class="mx-3 my-4 border-t border-border" role="separator"></div>
+            }
+            <div
+              class="px-3 mt-2 mb-1 text-[11px] uppercase tracking-wider text-muted-foreground/80 font-semibold"
+              [attr.data-testid]="'nav-grupo-' + g.id"
             >
-              <span
-                [class]="
-                  'material-symbols-outlined ' +
-                  (rla.isActive ? 'text-mint' : 'text-muted-foreground')
-                "
-                [style.fontSize]="'20px'"
-                [style.fontVariationSettings]="fillVar(rla.isActive)"
-                >{{ item.icon }}</span
-              >
-              <span>{{ item.label }}</span>
-              @if (rla.isActive) {
-                <span class="ml-auto h-1.5 w-1.5 rounded-full bg-mint"></span>
+              {{ g.titulo }}
+            </div>
+            <div class="space-y-1">
+              @for (item of g.itens; track item.to) {
+                <a
+                  [routerLink]="item.to"
+                  routerLinkActive="bg-mint-soft text-ocean"
+                  [routerLinkActiveOptions]="{ exact: true }"
+                  #rla="routerLinkActive"
+                  (click)="menuOpen.set(false)"
+                  class="group flex items-center gap-3 px-3 py-3 md:py-2.5 rounded-xl text-sm font-medium transition-colors text-foreground/75 hover:bg-muted hover:text-foreground"
+                >
+                  <span
+                    [class]="
+                      'material-symbols-outlined ' +
+                      (rla.isActive ? 'text-mint' : 'text-muted-foreground')
+                    "
+                    [style.fontSize]="'20px'"
+                    [style.fontVariationSettings]="fillVar(rla.isActive)"
+                    >{{ item.icon }}</span
+                  >
+                  <span>{{ item.label }}</span>
+                  @if (rla.isActive) {
+                    <span class="ml-auto h-1.5 w-1.5 rounded-full bg-mint"></span>
+                  }
+                </a>
               }
-            </a>
+            </div>
           }
         </nav>
 
@@ -421,6 +473,14 @@ export class AppLayoutComponent implements OnInit {
   private conta = inject(ContaService);
   protected navItems = computed(() =>
     this.auth.podeVerRelatorios() ? NAV : NAV.filter((item) => !item.report),
+  );
+
+  /** Grupos com os itens que a pessoa pode ver; grupo vazio some (título e separador juntos). */
+  protected navGrupos = computed(() =>
+    NAV_GRUPOS.map((g) => ({
+      ...g,
+      itens: this.navItems().filter((i) => i.grupo === g.id),
+    })).filter((g) => g.itens.length > 0),
   );
   private toast = inject(ToastService);
   protected notificationsOpen = signal(false);

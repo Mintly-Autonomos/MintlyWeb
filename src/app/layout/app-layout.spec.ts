@@ -4,6 +4,7 @@ import { Router, provideRouter } from '@angular/router';
 import { TourService } from '../tutorial/tour.service';
 import { AppLayoutComponent } from './app-layout.component';
 import { ContaService } from '../services/conta.service';
+import { AuthService } from '../services/auth.service';
 
 // A lib lê a URL da API ao instanciar os clients (no app, o main.ts define antes do bootstrap).
 declare const process: { env: Record<string, string | undefined> };
@@ -184,5 +185,53 @@ describe('AppLayoutComponent — menu do usuário: Minha conta', () => {
     expect(el.querySelector('[role="dialog"]')?.textContent).toContain('Minha conta');
     // O menu fecha ao abrir o modal.
     expect(el.querySelector('[data-testid="menu-minha-conta"]')).toBeNull();
+  });
+});
+
+describe('AppLayoutComponent — menu em grupos', () => {
+  const montar = (podeVerRelatorios = true) => {
+    TestBed.configureTestingModule({ providers: [provideRouter([{ path: '**', children: [] }])] });
+    Object.defineProperty(TestBed.inject(AuthService), 'podeVerRelatorios', {
+      value: () => podeVerRelatorios,
+    });
+    const fixture = TestBed.createComponent(AppLayoutComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const aside = el.querySelector('aside')!;
+    const grupo = (id: string) => aside.querySelector(`[data-testid="nav-grupo-${id}"]`);
+    const itensDe = (id: string) =>
+      Array.from(grupo(id)?.nextElementSibling?.querySelectorAll('a') ?? []).map((a) =>
+        a.querySelectorAll('span')[1].textContent!.trim(),
+      );
+    return { aside, grupo, itensDe };
+  };
+
+  it('dono vê "Acompanhar e decidir" e "Configuração", nessa ordem e com um separador entre eles', () => {
+    const { aside, grupo, itensDe } = montar();
+    expect(grupo('acompanhar')!.textContent!.trim()).toBe('Acompanhar e decidir');
+    expect(grupo('configuracao')!.textContent!.trim()).toBe('Configuração');
+    expect(itensDe('acompanhar')).toEqual([
+      'Visão Geral',
+      'Fluxo de Caixa',
+      'Receitas',
+      'Custos & Despesas',
+      'Resultado',
+      'Previsões',
+    ]);
+    expect(itensDe('configuracao')).toEqual([
+      'Contas Financeiras',
+      'Categorias',
+      'Cardápio',
+      'Movimentações',
+    ]);
+    expect(aside.querySelectorAll('[role="separator"]')).toHaveLength(1);
+    expect(aside.textContent).not.toContain('Menu');
+  });
+
+  it('quem não vê relatórios fica só com "Configuração", sem título nem separador sobrando', () => {
+    const { aside, grupo, itensDe } = montar(false);
+    expect(grupo('acompanhar')).toBeNull();
+    expect(itensDe('configuracao')).toHaveLength(4);
+    expect(aside.querySelectorAll('[role="separator"]')).toHaveLength(0);
   });
 });
