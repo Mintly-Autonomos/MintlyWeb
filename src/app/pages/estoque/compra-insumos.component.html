@@ -1,0 +1,464 @@
+<div class="space-y-6 max-w-5xl">
+  <div>
+    <a
+      routerLink="/estoque"
+      class="inline-flex items-center gap-1 text-sm text-ocean hover:underline"
+    >
+      <app-icon name="arrow_back" [style]="{ fontSize: '18px' }" /> Insumos
+    </a>
+    <h2 class="text-2xl font-bold tracking-tight mt-2">Compra de insumos</h2>
+    <p class="text-muted-foreground text-sm mt-1">
+      Cada item vira um lote com o próprio vencimento. O custo por kg, L ou unidade é calculado
+      sozinho, já com o frete e o transporte.
+    </p>
+  </div>
+
+  <!-- Data e fornecedor -->
+  <section class="m3-card p-5 grid grid-cols-1 sm:grid-cols-[12rem_1fr] gap-4">
+    <label class="block">
+      <span class="text-[12px] font-medium block mb-1">Data da compra</span>
+      <input
+        type="date"
+        [value]="data()"
+        (input)="data.set($any($event.target).value)"
+        [class]="inputClass + ' w-full'"
+        data-testid="compra-data"
+      />
+    </label>
+    <label class="block">
+      <span class="text-[12px] font-medium block mb-1">Fornecedor (opcional)</span>
+      <input
+        [value]="fornecedor()"
+        (input)="fornecedor.set($any($event.target).value)"
+        placeholder="Ex.: Ceasa, Atacadão, Hortifruti do Zé"
+        maxlength="80"
+        [class]="inputClass + ' w-full'"
+        data-testid="compra-fornecedor"
+      />
+    </label>
+  </section>
+
+  <!-- Itens -->
+  <section class="m3-card p-5 space-y-4" aria-label="Itens da compra">
+    <h3 class="text-[15px] font-semibold">O que você comprou</h3>
+    @for (l of linhas(); track l.chave; let idx = $index) {
+      <div
+        class="rounded-2xl border border-border p-4 space-y-3"
+        [attr.data-testid]="'linha-' + idx"
+      >
+        <div class="grid grid-cols-1 sm:grid-cols-[1fr_7rem_6rem_9rem] gap-3">
+          <label class="block">
+            <span class="text-[12px] font-medium block mb-1">Insumo</span>
+            <select
+              [value]="l.insumoId"
+              (change)="setLinha(l.chave, 'insumoId', $any($event.target).value)"
+              [class]="inputClass + ' w-full'"
+              data-testid="linha-insumo"
+            >
+              <option value="">Escolha…</option>
+              @for (i of insumos(); track i.id) {
+                <option [value]="i.id" [selected]="i.id === l.insumoId">{{ i.name }}</option>
+              }
+            </select>
+            @if (podeCadastrar()) {
+              <button
+                type="button"
+                (click)="abrirNovoInsumo(l.chave)"
+                class="mt-1 text-[12px] text-ocean hover:underline cursor-pointer"
+                data-testid="linha-novo-insumo"
+              >
+                Não está na lista? Cadastrar insumo
+              </button>
+            }
+          </label>
+          <label class="block">
+            <span class="text-[12px] font-medium block mb-1">Quantidade</span>
+            <input
+              inputmode="decimal"
+              [value]="l.qtd"
+              (input)="setLinha(l.chave, 'qtd', $any($event.target).value)"
+              placeholder="10"
+              [class]="inputClass + ' w-full'"
+              data-testid="linha-qtd"
+            />
+          </label>
+          <label class="block">
+            <span class="text-[12px] font-medium block mb-1">Unidade</span>
+            <select
+              [value]="l.unidade"
+              (change)="setLinha(l.chave, 'unidade', $any($event.target).value)"
+              [disabled]="!l.insumoId"
+              [class]="inputClass + ' w-full'"
+              data-testid="linha-unidade"
+            >
+              @for (u of unidadesDa(l); track u) {
+                <option [value]="u" [selected]="u === l.unidade">{{ UNIDADE_COMPRA[u] }}</option>
+              }
+            </select>
+          </label>
+          <label class="block">
+            <span class="text-[12px] font-medium block mb-1">Valor gasto (R$)</span>
+            <input
+              appMoneyInput
+              type="text"
+              inputmode="decimal"
+              [value]="l.valor"
+              (input)="setLinha(l.chave, 'valor', $any($event.target).value)"
+              placeholder="0,00"
+              [class]="inputClass + ' w-full'"
+              data-testid="linha-valor"
+            />
+          </label>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-[12rem_1fr_auto] gap-3 items-end">
+          <label class="block">
+            <span class="text-[12px] font-medium block mb-1">Vencimento (opcional)</span>
+            <input
+              type="date"
+              [value]="l.vence"
+              (input)="setLinha(l.chave, 'vence', $any($event.target).value)"
+              [class]="inputClass + ' w-full'"
+              data-testid="linha-vence"
+            />
+          </label>
+          <label class="block">
+            <span class="text-[12px] font-medium block mb-1">Observação (opcional)</span>
+            <input
+              [value]="l.obs"
+              (input)="setLinha(l.chave, 'obs', $any($event.target).value)"
+              placeholder="Ex.: caixa com 2 amassados"
+              maxlength="200"
+              [class]="inputClass + ' w-full'"
+            />
+          </label>
+          @if (linhas().length > 1) {
+            <button
+              type="button"
+              (click)="removerLinha(l.chave)"
+              class="h-10 px-3 rounded-xl text-sm text-muted-foreground hover:bg-muted cursor-pointer"
+              [attr.aria-label]="'Remover item ' + (idx + 1)"
+            >
+              <app-icon name="delete" [style]="{ fontSize: '20px' }" />
+            </button>
+          }
+        </div>
+        @if (custos()[idx]; as c) {
+          <p class="text-[13px]" role="status" data-testid="linha-custo">
+            Custo: <strong class="tabular-nums">{{ c.comFrete }}</strong>
+            @if (c.temExtra) {
+              <span class="text-muted-foreground">
+                com frete e transporte ({{ c.semFrete }} só o produto)</span
+              >
+            }
+          </p>
+        }
+      </div>
+    }
+    <button
+      type="button"
+      (click)="addLinha()"
+      class="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-dashed border-border text-sm hover:bg-muted cursor-pointer"
+      data-testid="add-linha"
+    >
+      <app-icon name="add" [style]="{ fontSize: '18px' }" /> Adicionar item
+    </button>
+  </section>
+
+  <!-- Frete e transporte: sempre perguntados -->
+  <section
+    class="m3-card p-5 grid grid-cols-1 md:grid-cols-2 gap-6"
+    aria-label="Frete e transporte"
+  >
+    <fieldset class="space-y-2" data-testid="pergunta-frete">
+      <legend class="text-[14px] font-semibold">Teve frete do fornecedor?</legend>
+      <div class="flex gap-2">
+        <button
+          type="button"
+          (click)="teveFrete.set(true)"
+          [attr.aria-pressed]="teveFrete() === true"
+          [class]="
+            'h-9 px-4 rounded-xl border text-sm cursor-pointer ' +
+            (teveFrete() === true
+              ? 'border-mint bg-mint-soft font-medium'
+              : 'border-border bg-card')
+          "
+        >
+          Sim
+        </button>
+        <button
+          type="button"
+          (click)="teveFrete.set(false)"
+          [attr.aria-pressed]="teveFrete() === false"
+          [class]="
+            'h-9 px-4 rounded-xl border text-sm cursor-pointer ' +
+            (teveFrete() === false
+              ? 'border-mint bg-mint-soft font-medium'
+              : 'border-border bg-card')
+          "
+        >
+          Não
+        </button>
+      </div>
+      @if (teveFrete()) {
+        <label class="block">
+          <span class="text-[12px] font-medium block mb-1">Valor do frete (R$)</span>
+          <input
+            appMoneyInput
+            type="text"
+            inputmode="decimal"
+            [value]="frete()"
+            (input)="frete.set($any($event.target).value)"
+            placeholder="0,00"
+            [class]="inputClass + ' w-40'"
+            data-testid="valor-frete"
+          />
+        </label>
+      }
+    </fieldset>
+    <fieldset class="space-y-2" data-testid="pergunta-transporte">
+      <legend class="text-[14px] font-semibold">Teve custo de transporte por sua conta?</legend>
+      <p class="text-[12px] text-muted-foreground -mt-1">
+        Aplicativo, combustível, carreto para buscar a compra.
+      </p>
+      <div class="flex gap-2">
+        <button
+          type="button"
+          (click)="teveTransporte.set(true)"
+          [attr.aria-pressed]="teveTransporte() === true"
+          [class]="
+            'h-9 px-4 rounded-xl border text-sm cursor-pointer ' +
+            (teveTransporte() === true
+              ? 'border-mint bg-mint-soft font-medium'
+              : 'border-border bg-card')
+          "
+        >
+          Sim
+        </button>
+        <button
+          type="button"
+          (click)="teveTransporte.set(false)"
+          [attr.aria-pressed]="teveTransporte() === false"
+          [class]="
+            'h-9 px-4 rounded-xl border text-sm cursor-pointer ' +
+            (teveTransporte() === false
+              ? 'border-mint bg-mint-soft font-medium'
+              : 'border-border bg-card')
+          "
+        >
+          Não
+        </button>
+      </div>
+      @if (teveTransporte()) {
+        <label class="block">
+          <span class="text-[12px] font-medium block mb-1">Custo do transporte (R$)</span>
+          <input
+            appMoneyInput
+            type="text"
+            inputmode="decimal"
+            [value]="transporte()"
+            (input)="transporte.set($any($event.target).value)"
+            placeholder="0,00"
+            [class]="inputClass + ' w-40'"
+            data-testid="valor-transporte"
+          />
+        </label>
+      }
+    </fieldset>
+  </section>
+
+  <!-- Pagamento -->
+  <section class="m3-card p-5 space-y-4" aria-label="Pagamento">
+    <label class="flex items-start gap-3 cursor-pointer">
+      <input
+        type="checkbox"
+        class="mt-1"
+        [checked]="lancar()"
+        (change)="lancar.set(!lancar())"
+        data-testid="lancar-movimentacao"
+      />
+      <span>
+        <span class="text-[14px] font-semibold block"
+          >Lançar a saída de dinheiro em Movimentações</span
+        >
+        <span class="text-[12px] text-muted-foreground">
+          Desmarque só para o estoque inicial (o que já estava na despensa antes do Mintly).
+        </span>
+      </span>
+    </label>
+    @if (lancar()) {
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <label class="block">
+          <span class="text-[12px] font-medium block mb-1">Conta</span>
+          <select
+            [value]="contaId()"
+            (change)="contaId.set($any($event.target).value)"
+            [class]="inputClass + ' w-full'"
+            data-testid="compra-conta"
+          >
+            @for (c of contas(); track c.id) {
+              <option [value]="c.id" [selected]="c.id === contaId()">{{ c.name }}</option>
+            }
+          </select>
+        </label>
+        <label class="block">
+          <span class="text-[12px] font-medium block mb-1">Categoria</span>
+          <select
+            [value]="categoriaId()"
+            (change)="categoriaId.set($any($event.target).value)"
+            [class]="inputClass + ' w-full'"
+            data-testid="compra-categoria"
+          >
+            <option value="">Escolha…</option>
+            @for (c of categorias(); track c.id) {
+              <option [value]="c.id" [selected]="c.id === categoriaId()">{{ c.name }}</option>
+            }
+          </select>
+        </label>
+        <label class="block">
+          <span class="text-[12px] font-medium block mb-1">Forma de pagamento</span>
+          <select
+            [value]="forma()"
+            (change)="forma.set($any($event.target).value)"
+            [class]="inputClass + ' w-full'"
+          >
+            @for (f of FORMAS; track f) {
+              <option [value]="f" [selected]="f === forma()">{{ f }}</option>
+            }
+          </select>
+        </label>
+      </div>
+      <div class="flex flex-wrap items-end gap-3">
+        <div class="flex gap-2">
+          <button
+            type="button"
+            (click)="pago.set(true)"
+            [attr.aria-pressed]="pago()"
+            [class]="
+              'h-9 px-4 rounded-xl border text-sm cursor-pointer ' +
+              (pago() ? 'border-mint bg-mint-soft font-medium' : 'border-border bg-card')
+            "
+          >
+            Já paguei
+          </button>
+          <button
+            type="button"
+            (click)="pago.set(false)"
+            [attr.aria-pressed]="!pago()"
+            [class]="
+              'h-9 px-4 rounded-xl border text-sm cursor-pointer ' +
+              (!pago() ? 'border-mint bg-mint-soft font-medium' : 'border-border bg-card')
+            "
+          >
+            Vou pagar depois
+          </button>
+        </div>
+        @if (!pago()) {
+          <label class="block">
+            <span class="text-[12px] font-medium block mb-1">Vence em</span>
+            <input
+              type="date"
+              [value]="vencimentoPagamento()"
+              (input)="vencimentoPagamento.set($any($event.target).value)"
+              [class]="inputClass"
+            />
+          </label>
+        }
+      </div>
+    }
+    <label class="block">
+      <span class="text-[12px] font-medium block mb-1">Observação da compra (opcional)</span>
+      <input
+        [value]="obs()"
+        (input)="obs.set($any($event.target).value)"
+        maxlength="500"
+        placeholder="Ex.: nota 1234"
+        [class]="inputClass + ' w-full'"
+      />
+    </label>
+  </section>
+
+  <!-- Total e salvar -->
+  <section class="m3-card p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <dl class="grid grid-cols-3 gap-x-6 gap-y-1 text-sm" data-testid="compra-total">
+      <dt class="text-muted-foreground">Itens</dt>
+      <dt class="text-muted-foreground">Frete + transporte</dt>
+      <dt class="text-muted-foreground font-medium">Total</dt>
+      <dd class="tabular-nums">{{ fmtBRL(totalItens()) }}</dd>
+      <dd class="tabular-nums">{{ fmtBRL(total() - totalItens()) }}</dd>
+      <dd class="tabular-nums text-lg font-bold">{{ fmtBRL(total()) }}</dd>
+    </dl>
+    <div class="flex gap-2">
+      <a
+        routerLink="/estoque"
+        class="h-10 px-4 rounded-xl text-sm hover:bg-muted inline-flex items-center"
+        >Cancelar</a
+      >
+      <button
+        type="button"
+        (click)="salvar()"
+        [disabled]="salvando()"
+        data-testid="salvar-compra"
+        class="h-10 px-5 rounded-xl bg-mint text-primary-foreground text-sm font-medium disabled:opacity-60 cursor-pointer"
+      >
+        {{ salvando() ? 'Registrando…' : 'Registrar compra' }}
+      </button>
+    </div>
+  </section>
+</div>
+
+<!-- Cadastro rápido de insumo -->
+@if (novoPara() !== null) {
+  <app-modal
+    title="Cadastrar insumo"
+    subtitle="Ele entra na lista e já fica escolhido nesta linha."
+    (closed)="novoPara.set(null)"
+  >
+    <div class="space-y-4">
+      <label class="block">
+        <span class="text-[12px] font-medium block mb-1">Nome</span>
+        <input
+          [value]="novoNome()"
+          (input)="novoNome.set($any($event.target).value)"
+          maxlength="80"
+          placeholder="Ex.: Mussarela"
+          [class]="inputClass + ' w-full'"
+          data-testid="rapido-nome"
+        />
+      </label>
+      <div class="grid grid-cols-3 gap-2">
+        @for (u of UNIDADES; track u) {
+          <button
+            type="button"
+            (click)="novaUnidade.set(u)"
+            [attr.aria-pressed]="novaUnidade() === u"
+            [class]="
+              'h-10 rounded-xl border text-sm cursor-pointer ' +
+              (novaUnidade() === u
+                ? 'border-mint bg-mint-soft font-medium'
+                : 'border-border bg-card')
+            "
+          >
+            {{ UNIDADE_LABEL[u] }}
+          </button>
+        }
+      </div>
+    </div>
+    <div slot="footer" class="flex justify-end gap-2">
+      <button
+        type="button"
+        (click)="novoPara.set(null)"
+        class="h-10 px-4 rounded-xl text-sm hover:bg-muted cursor-pointer"
+      >
+        Cancelar
+      </button>
+      <button
+        type="button"
+        (click)="salvarNovoInsumo()"
+        class="h-10 px-4 rounded-xl bg-mint text-primary-foreground text-sm font-medium cursor-pointer"
+        data-testid="rapido-salvar"
+      >
+        Cadastrar
+      </button>
+    </div>
+  </app-modal>
+}

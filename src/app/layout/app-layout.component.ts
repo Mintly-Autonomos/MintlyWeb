@@ -31,6 +31,8 @@ import { ContaService } from '../services/conta.service';
  */
 const NAV_GRUPOS = [
   { titulo: 'Acompanhar e decidir', id: 'acompanhar' },
+  // Fase 2: o estoque tem grupo próprio (insumos; depois o painel e as compras inteligentes).
+  { titulo: 'Estoque', id: 'estoque' },
   { titulo: 'Configuração', id: 'configuracao' },
 ] as const;
 
@@ -59,6 +61,7 @@ const NAV = [
   },
   { to: '/resultado', label: 'Resultado', icon: 'paid', report: true, grupo: 'acompanhar' },
   { to: '/previsoes', label: 'Previsões', icon: 'auto_awesome', report: true, grupo: 'acompanhar' },
+  { to: '/estoque', label: 'Insumos', icon: 'inventory_2', report: false, grupo: 'estoque' },
   {
     to: '/contas',
     label: 'Contas Financeiras',

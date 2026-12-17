@@ -104,7 +104,8 @@ describe('AppLayoutComponent — menu no celular', () => {
     const dlg = gaveta(el);
     expect(dlg).not.toBeNull();
     const nomes = Array.from(dlg!.querySelectorAll('nav a')).map((a) => a.textContent);
-    expect(nomes.length).toBe(10);
+    expect(nomes.length).toBe(11);
+    expect(nomes.join(' ')).toContain('Insumos');
     expect(nomes.join(' ')).toContain('Movimentações');
     expect(nomes.join(' ')).toContain('Cardápio');
   });
@@ -206,10 +207,12 @@ describe('AppLayoutComponent — menu em grupos', () => {
     return { aside, grupo, itensDe };
   };
 
-  it('dono vê "Acompanhar e decidir" e "Configuração", nessa ordem e com um separador entre eles', () => {
+  it('dono vê "Acompanhar e decidir", "Estoque" e "Configuração", nessa ordem e com separadores entre eles', () => {
     const { aside, grupo, itensDe } = montar();
     expect(grupo('acompanhar')!.textContent!.trim()).toBe('Acompanhar e decidir');
+    expect(grupo('estoque')!.textContent!.trim()).toBe('Estoque');
     expect(grupo('configuracao')!.textContent!.trim()).toBe('Configuração');
+    expect(itensDe('estoque')).toEqual(['Insumos']);
     expect(itensDe('acompanhar')).toEqual([
       'Visão Geral',
       'Fluxo de Caixa',
@@ -224,14 +227,15 @@ describe('AppLayoutComponent — menu em grupos', () => {
       'Cardápio',
       'Movimentações',
     ]);
-    expect(aside.querySelectorAll('[role="separator"]')).toHaveLength(1);
+    expect(aside.querySelectorAll('[role="separator"]')).toHaveLength(2);
     expect(aside.textContent).not.toContain('Menu');
   });
 
-  it('quem não vê relatórios fica só com "Configuração", sem título nem separador sobrando', () => {
+  it('quem não vê relatórios fica com "Estoque" e "Configuração", sem o grupo de relatórios', () => {
     const { aside, grupo, itensDe } = montar(false);
     expect(grupo('acompanhar')).toBeNull();
+    expect(itensDe('estoque')).toEqual(['Insumos']);
     expect(itensDe('configuracao')).toHaveLength(4);
-    expect(aside.querySelectorAll('[role="separator"]')).toHaveLength(0);
+    expect(aside.querySelectorAll('[role="separator"]')).toHaveLength(1);
   });
 });

@@ -147,6 +147,19 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./pages/cardapio/cardapio.component').then((m) => m.CardapioComponent),
       },
+      // Fase 2: estoque (insumos e compra de insumos). Operação também usa: lança compra e ajuste.
+      {
+        path: 'estoque',
+        title: 'Insumos',
+        loadComponent: () =>
+          import('./pages/estoque/estoque.component').then((m) => m.EstoqueComponent),
+      },
+      {
+        path: 'estoque/compra',
+        title: 'Compra de insumos',
+        loadComponent: () =>
+          import('./pages/estoque/compra-insumos.component').then((m) => m.CompraInsumosComponent),
+      },
       {
         path: 'receitas',
         title: 'Receitas',

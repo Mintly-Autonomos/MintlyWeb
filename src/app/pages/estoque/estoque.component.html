@@ -1,0 +1,502 @@
+<div class="space-y-6">
+  <!-- Cabeçalho -->
+  <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+    <div>
+      <h2 class="text-2xl font-bold tracking-tight">Insumos</h2>
+      <p class="text-muted-foreground text-sm mt-1">
+        O que há na despensa, quanto custou e o que está vencendo ou acabando.
+      </p>
+    </div>
+    <div class="flex flex-wrap gap-2 sm:shrink-0 sm:justify-end">
+      @if (podeCadastrar()) {
+        <button
+          type="button"
+          (click)="abrirNovo()"
+          data-testid="novo-insumo"
+          class="flex flex-1 sm:flex-none justify-center items-center gap-1.5 whitespace-nowrap h-10 px-4 rounded-xl border border-border bg-card text-sm font-medium hover:bg-muted transition cursor-pointer"
+        >
+          <app-icon name="add" [style]="{ fontSize: '20px' }" /><span>Novo insumo</span>
+        </button>
+      }
+      <a
+        routerLink="/estoque/compra"
+        data-testid="registrar-compra"
+        class="flex flex-1 sm:flex-none justify-center items-center gap-1.5 whitespace-nowrap h-10 px-4 rounded-xl bg-mint text-primary-foreground text-sm font-medium hover:brightness-95 transition"
+      >
+        <app-icon name="shopping_basket" [style]="{ fontSize: '20px' }" /><span
+          >Registrar compra</span
+        >
+      </a>
+    </div>
+  </div>
+
+  <!-- Resumo e avisos -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" data-testid="resumo-estoque">
+    <div class="m3-card p-5 flex flex-col gap-1">
+      <span class="text-[12px] text-muted-foreground font-medium uppercase tracking-wide"
+        >Em estoque</span
+      >
+      <span class="text-2xl font-bold">{{ fmtBRL(valorEmEstoque()) }}</span>
+      <span class="text-[12px] text-muted-foreground">Valor a custo dos insumos ativos</span>
+    </div>
+    <div class="m3-card p-5 flex flex-col gap-1" data-testid="aviso-vencidos">
+      <span class="text-[12px] text-muted-foreground font-medium uppercase tracking-wide"
+        >Vencidos</span
+      >
+      <span class="text-2xl font-bold" [class.text-error]="avisos().expired.length > 0">
+        {{ avisos().expired.length }} {{ avisos().expired.length === 1 ? 'lote' : 'lotes' }}
+      </span>
+      <span class="text-[12px] text-muted-foreground"
+        >{{ fmtBRL(valorVencido()) }} a descartar</span
+      >
+    </div>
+    <div class="m3-card p-5 flex flex-col gap-1" data-testid="aviso-vencendo">
+      <span class="text-[12px] text-muted-foreground font-medium uppercase tracking-wide">
+        Vencendo em até {{ avisos().alertDays }} dias
+      </span>
+      <span class="text-2xl font-bold" [class.text-warning]="avisos().expiring.length > 0">
+        {{ avisos().expiring.length }} {{ avisos().expiring.length === 1 ? 'lote' : 'lotes' }}
+      </span>
+      <span class="text-[12px] text-muted-foreground"
+        >{{ fmtBRL(valorVencendo()) }} para usar primeiro</span
+      >
+    </div>
+    <div class="m3-card p-5 flex flex-col gap-1" data-testid="aviso-minimo">
+      <span class="text-[12px] text-muted-foreground font-medium uppercase tracking-wide"
+        >Hora de comprar</span
+      >
+      <span class="text-2xl font-bold" [class.text-warning]="avisos().lowStock.length > 0">
+        {{ avisos().lowStock.length }} {{ avisos().lowStock.length === 1 ? 'insumo' : 'insumos' }}
+      </span>
+      <span class="text-[12px] text-muted-foreground">No estoque mínimo ou abaixo dele</span>
+    </div>
+  </div>
+
+  @if (avisos().expired.length + avisos().expiring.length + avisos().lowStock.length > 0) {
+    <section
+      class="m3-card p-5 space-y-3"
+      data-testid="lista-avisos"
+      aria-label="Avisos do estoque"
+    >
+      <h3 class="text-[15px] font-semibold">Pede atenção</h3>
+      <ul class="space-y-2 text-sm">
+        @for (a of avisos().expired; track a.lotId) {
+          <li class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <app-icon name="error" className="text-error" [style]="{ fontSize: '18px' }" />
+            <span class="font-medium">{{ a.name }}</span>
+            <span class="text-muted-foreground">
+              {{ fmtQtd(a.qtyRemaining, a.unit) }}, {{ textoVencimento(a.daysLeft) }} ({{
+                fmtBRL(a.value)
+              }})
+            </span>
+          </li>
+        }
+        @for (a of avisos().expiring; track a.lotId) {
+          <li class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <app-icon name="schedule" className="text-warning" [style]="{ fontSize: '18px' }" />
+            <span class="font-medium">{{ a.name }}</span>
+            <span class="text-muted-foreground">
+              {{ fmtQtd(a.qtyRemaining, a.unit) }}, {{ textoVencimento(a.daysLeft) }}: use este lote
+              primeiro
+            </span>
+          </li>
+        }
+        @for (a of avisos().lowStock; track a.stockItemId) {
+          <li class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <app-icon name="shopping_cart" className="text-ocean" [style]="{ fontSize: '18px' }" />
+            <span class="font-medium">{{ a.name }}</span>
+            <span class="text-muted-foreground">
+              tem {{ fmtQtd(a.qtyOnHand, a.unit) }}, o mínimo é {{ fmtQtd(a.minQty, a.unit) }}
+            </span>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  <!-- Lista -->
+  @if (carregado() && insumos().length === 0) {
+    <app-empty-state
+      icon="inventory_2"
+      title="Nenhum insumo cadastrado"
+      description="Cadastre o que você compra (tomate, queijo, embalagens…) e registre as compras: o Mintly calcula o custo por kg, guarda o vencimento de cada lote e avisa o que está vencendo ou acabando."
+    />
+  } @else {
+    <section class="m3-card p-5 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center gap-3 sm:justify-between">
+        <input
+          type="search"
+          [value]="busca()"
+          (input)="busca.set($any($event.target).value)"
+          placeholder="Buscar insumo ou grupo"
+          aria-label="Buscar insumo"
+          [class]="inputClass + ' w-full sm:w-72'"
+        />
+        @if (inativos() > 0) {
+          <label class="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer">
+            <input
+              type="checkbox"
+              [checked]="mostrarInativos()"
+              (change)="mostrarInativos.set(!mostrarInativos())"
+            />
+            Mostrar inativos ({{ inativos() }})
+          </label>
+        }
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm" data-testid="tabela-insumos">
+          <thead>
+            <tr class="text-left text-[12px] text-muted-foreground border-b border-border">
+              <th class="py-2 pr-3 font-medium">Insumo</th>
+              <th class="py-2 pr-3 font-medium">Grupo</th>
+              <th class="py-2 pr-3 font-medium text-right">Em estoque</th>
+              <th class="py-2 pr-3 font-medium text-right">Mínimo</th>
+              <th class="py-2 pr-3 font-medium text-right">Custo médio</th>
+              <th class="py-2 font-medium text-right">Valor</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (i of visiveis(); track i.id) {
+              <tr
+                class="border-b border-border last:border-0 hover:bg-muted/50 cursor-pointer"
+                [class.opacity-60]="!i.ativo"
+                (click)="abrir(i)"
+                (keydown.enter)="abrir(i)"
+                tabindex="0"
+                [attr.data-testid]="'insumo-' + i.id"
+              >
+                <td class="py-2.5 pr-3 font-medium">
+                  {{ i.name }}
+                  @if (!i.ativo) {
+                    <span class="ml-1 text-[11px] text-muted-foreground">(inativo)</span>
+                  }
+                </td>
+                <td class="py-2.5 pr-3 text-muted-foreground">{{ i.group || '—' }}</td>
+                <td
+                  class="py-2.5 pr-3 text-right tabular-nums"
+                  [class.text-warning]="abaixoDoMinimo(i)"
+                >
+                  {{ fmtQtd(i.qtyOnHand ?? 0, i.unit) }}
+                </td>
+                <td class="py-2.5 pr-3 text-right tabular-nums text-muted-foreground">
+                  {{ i.minQty ? fmtQtd(i.minQty, i.unit) : '—' }}
+                </td>
+                <td class="py-2.5 pr-3 text-right tabular-nums">
+                  {{ i.avgUnitCost ? fmtCusto(i.avgUnitCost, i.unit) : '—' }}
+                </td>
+                <td class="py-2.5 text-right tabular-nums">
+                  {{ fmtBRL((i.qtyOnHand ?? 0) * (i.avgUnitCost ?? 0)) }}
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="6" class="py-6 text-center text-muted-foreground">
+                  Nenhum insumo encontrado.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+</div>
+
+<!-- Novo insumo -->
+@if (novoAberto()) {
+  <app-modal
+    title="Novo insumo"
+    subtitle="O que você compra para preparar os pratos."
+    (closed)="novoAberto.set(false)"
+  >
+    <div class="space-y-4">
+      <label class="block">
+        <span class="text-[12px] font-medium block mb-1">Nome</span>
+        <input
+          [value]="novo().nome"
+          (input)="setNovo('nome', $any($event.target).value)"
+          placeholder="Ex.: Tomate italiano"
+          maxlength="80"
+          data-testid="novo-nome"
+          [class]="inputClass + ' w-full'"
+        />
+      </label>
+      <fieldset>
+        <legend class="text-[12px] font-medium mb-1">Como você controla</legend>
+        <div class="grid grid-cols-3 gap-2">
+          @for (u of UNIDADES; track u) {
+            <button
+              type="button"
+              (click)="setNovo('unidade', u)"
+              [attr.aria-pressed]="novo().unidade === u"
+              [class]="
+                'h-10 rounded-xl border text-sm cursor-pointer ' +
+                (novo().unidade === u
+                  ? 'border-mint bg-mint-soft font-medium'
+                  : 'border-border bg-card')
+              "
+            >
+              {{ UNIDADE_LABEL[u] }}
+            </button>
+          }
+        </div>
+        <p class="text-[12px] text-muted-foreground mt-1">
+          A ficha técnica dos pratos usa a mesma medida (gramas, ml ou unidades). Não dá para trocar
+          depois.
+        </p>
+      </fieldset>
+      <div class="grid grid-cols-2 gap-3">
+        <label class="block">
+          <span class="text-[12px] font-medium block mb-1">Grupo (opcional)</span>
+          <input
+            [value]="novo().grupo"
+            (input)="setNovo('grupo', $any($event.target).value)"
+            placeholder="Hortifrúti"
+            maxlength="40"
+            [class]="inputClass + ' w-full'"
+          />
+        </label>
+        <label class="block">
+          <span class="text-[12px] font-medium block mb-1"
+            >Estoque mínimo ({{ unidadeLeitura(novo().unidade) }})</span
+          >
+          <input
+            inputmode="decimal"
+            [value]="novo().minimo"
+            (input)="setNovo('minimo', $any($event.target).value)"
+            placeholder="Ex.: 5"
+            data-testid="novo-minimo"
+            [class]="inputClass + ' w-full'"
+          />
+        </label>
+      </div>
+      <p class="text-[12px] text-muted-foreground">
+        Quando o estoque chegar no mínimo, o Mintly avisa que é hora de comprar.
+      </p>
+    </div>
+    <div slot="footer" class="flex justify-end gap-2">
+      <button
+        type="button"
+        (click)="novoAberto.set(false)"
+        class="h-10 px-4 rounded-xl text-sm hover:bg-muted cursor-pointer"
+      >
+        Cancelar
+      </button>
+      <button
+        type="button"
+        (click)="salvarNovo()"
+        [disabled]="salvandoNovo()"
+        data-testid="salvar-insumo"
+        class="h-10 px-4 rounded-xl bg-mint text-primary-foreground text-sm font-medium disabled:opacity-60 cursor-pointer"
+      >
+        {{ salvandoNovo() ? 'Salvando…' : 'Cadastrar' }}
+      </button>
+    </div>
+  </app-modal>
+}
+
+<!-- Detalhe do insumo -->
+@if (aberto(); as i) {
+  <app-modal
+    [title]="i.name"
+    [subtitle]="
+      fmtQtd(i.qtyOnHand ?? 0, i.unit) +
+      ' em estoque · custo médio ' +
+      (i.avgUnitCost ? fmtCusto(i.avgUnitCost, i.unit) : '—')
+    "
+    size="lg"
+    [hasFooter]="false"
+    (closed)="aberto.set(null)"
+  >
+    <div class="space-y-6" data-testid="detalhe-insumo">
+      <section>
+        <h4 class="text-[14px] font-semibold mb-2">Lotes (o que vence primeiro sai primeiro)</h4>
+        @if (carregandoDetalhe()) {
+          <p class="text-sm text-muted-foreground">Carregando…</p>
+        } @else if (lotes().length === 0) {
+          <p class="text-sm text-muted-foreground">
+            Nenhum lote aberto. Registre uma compra para dar entrada.
+          </p>
+        } @else {
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm" data-testid="tabela-lotes">
+              <thead>
+                <tr class="text-left text-[12px] text-muted-foreground border-b border-border">
+                  <th class="py-1.5 pr-3 font-medium">Entrada</th>
+                  <th class="py-1.5 pr-3 font-medium">Fornecedor</th>
+                  <th class="py-1.5 pr-3 font-medium text-right">Restante</th>
+                  <th class="py-1.5 pr-3 font-medium text-right">Custo</th>
+                  <th class="py-1.5 font-medium text-right">Vencimento</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (l of lotes(); track l._id) {
+                  <tr class="border-b border-border last:border-0">
+                    <td class="py-2 pr-3">{{ fmtDia(l.receivedAt) }}</td>
+                    <td class="py-2 pr-3 text-muted-foreground">{{ l.supplierName || '—' }}</td>
+                    <td class="py-2 pr-3 text-right tabular-nums">
+                      {{ fmtQtd(l.qtyRemaining, i.unit) }}
+                    </td>
+                    <td class="py-2 pr-3 text-right tabular-nums">
+                      {{ fmtCusto(l.unitCost, i.unit) }}
+                    </td>
+                    <td class="py-2 text-right" [class]="tomVencimento(diasPara(l))">
+                      @if (l.expiresAt) {
+                        {{ fmtDia(l.expiresAt) }}
+                        <span class="block text-[11px]">{{ textoVencimento(diasPara(l)!) }}</span>
+                      } @else {
+                        —
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+
+      @if (podeCadastrar()) {
+        <section class="flex flex-wrap items-end gap-3">
+          <label class="block">
+            <span class="text-[12px] font-medium block mb-1"
+              >Estoque mínimo ({{ unidadeLeitura(i.unit) }})</span
+            >
+            <input
+              inputmode="decimal"
+              [value]="minimoEdit()"
+              (input)="minimoEdit.set($any($event.target).value)"
+              [class]="inputClass + ' w-32'"
+              data-testid="editar-minimo"
+            />
+          </label>
+          <button
+            type="button"
+            (click)="salvarMinimo()"
+            class="h-10 px-4 rounded-xl border border-border text-sm hover:bg-muted cursor-pointer"
+          >
+            Salvar mínimo
+          </button>
+        </section>
+      }
+
+      @if (i.ativo) {
+        <section class="space-y-3" data-testid="form-ajuste">
+          <h4 class="text-[14px] font-semibold">Lançar ajuste</h4>
+          <div class="flex flex-wrap gap-2">
+            @for (t of TIPOS_AJUSTE; track t) {
+              <button
+                type="button"
+                (click)="setAjuste('tipo', t)"
+                [attr.aria-pressed]="ajuste().tipo === t"
+                [class]="
+                  'h-9 px-3 rounded-xl border text-sm cursor-pointer ' +
+                  (ajuste().tipo === t
+                    ? 'border-mint bg-mint-soft font-medium'
+                    : 'border-border bg-card')
+                "
+              >
+                {{ KIND_LABEL[t] }}
+              </button>
+            }
+          </div>
+          <div class="flex flex-wrap items-end gap-3">
+            @if (ajuste().tipo === 'expired' && lotes().length > 0) {
+              <label class="block">
+                <span class="text-[12px] font-medium block mb-1">Lote</span>
+                <select
+                  [value]="ajuste().lotId"
+                  (change)="setAjuste('lotId', $any($event.target).value)"
+                  [class]="inputClass"
+                >
+                  <option value="">O que vence primeiro</option>
+                  @for (l of lotes(); track l._id) {
+                    <option [value]="l._id">
+                      {{ fmtQtd(l.qtyRemaining, i.unit)
+                      }}{{ l.expiresAt ? ', vence ' + fmtDia(l.expiresAt) : '' }}
+                    </option>
+                  }
+                </select>
+              </label>
+            }
+            <label class="block">
+              <span class="text-[12px] font-medium block mb-1">
+                {{ ajuste().tipo === 'count' ? 'Quanto há agora' : 'Quanto saiu' }} ({{
+                  unidadeLeitura(i.unit)
+                }})
+              </span>
+              <input
+                inputmode="decimal"
+                [value]="ajuste().qtd"
+                (input)="setAjuste('qtd', $any($event.target).value)"
+                [placeholder]="
+                  ajuste().tipo === 'expired' && ajuste().lotId ? 'Vazio = o lote todo' : ''
+                "
+                [class]="inputClass + ' w-40'"
+                data-testid="ajuste-qtd"
+              />
+            </label>
+            <label class="block flex-1 min-w-[12rem]">
+              <span class="text-[12px] font-medium block mb-1">Observação (opcional)</span>
+              <input
+                [value]="ajuste().obs"
+                (input)="setAjuste('obs', $any($event.target).value)"
+                maxlength="200"
+                [class]="inputClass + ' w-full'"
+              />
+            </label>
+            <button
+              type="button"
+              (click)="salvarAjuste()"
+              [disabled]="salvandoAjuste()"
+              data-testid="salvar-ajuste"
+              class="h-10 px-4 rounded-xl bg-mint text-primary-foreground text-sm font-medium disabled:opacity-60 cursor-pointer"
+            >
+              Lançar
+            </button>
+          </div>
+        </section>
+      }
+
+      <section>
+        <h4 class="text-[14px] font-semibold mb-2">Histórico</h4>
+        @if (historico().length === 0) {
+          <p class="text-sm text-muted-foreground">Sem movimentação ainda.</p>
+        } @else {
+          <ul class="divide-y divide-border text-sm" data-testid="historico-insumo">
+            @for (m of historico(); track m._id) {
+              <li class="py-2 flex items-center justify-between gap-3">
+                <span>
+                  {{ KIND_LABEL[m.kind] }}
+                  <span class="text-muted-foreground"
+                    >· {{ fmtDia(m.date) }}{{ m.note ? ' · ' + m.note : '' }}</span
+                  >
+                </span>
+                <span
+                  class="tabular-nums"
+                  [class.text-error]="m.qty < 0"
+                  [class.text-success]="m.qty > 0"
+                >
+                  {{ m.qty > 0 ? '+' : '' }}{{ fmtQtd(m.qty, i.unit) }} · {{ fmtBRL(m.value) }}
+                </span>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+
+      @if (podeCadastrar()) {
+        <div class="flex justify-end">
+          <button
+            type="button"
+            (click)="mudarSituacao(i)"
+            class="h-9 px-3 rounded-xl text-sm text-muted-foreground hover:bg-muted cursor-pointer"
+          >
+            {{ i.ativo ? 'Inativar insumo' : 'Reativar insumo' }}
+          </button>
+        </div>
+      }
+    </div>
+  </app-modal>
+}

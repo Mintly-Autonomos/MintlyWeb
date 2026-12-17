@@ -170,6 +170,11 @@ export class MovimentacoesComponent implements OnInit {
   // Opcionais: o atalho `?nova=` só existe quando a tela é aberta pelo roteador.
   private route = inject(ActivatedRoute, { optional: true });
   private router = inject(Router, { optional: true });
+
+  /** Fase 2: a compra de insumo é registrada no estoque (lotes, custo, vencimento), que lança a saída aqui. */
+  compraDeInsumo(): void {
+    this.router?.navigate(['/estoque/compra']);
+  }
   private cardapioSvc = inject(CardapioService);
   private tour = inject(TourService);
 
