@@ -260,16 +260,25 @@
                     class="py-2 pr-3 text-right max-sm:w-[calc(50%-0.375rem)] max-sm:p-0 max-sm:text-left"
                   >
                     <span class="sm:hidden block text-[11px] text-muted-foreground">Custo</span>
-                    <input
-                      appMoneyInput
-                      type="text"
-                      inputmode="decimal"
-                      [value]="f().custo"
-                      (input)="setF('custo', inputValue($event))"
-                      [attr.aria-label]="'Custo de ' + p.name"
-                      placeholder="0,00"
-                      [class]="inputClass + ' w-20 max-sm:w-full !h-8 text-right'"
-                    />
+                    @if (p.recipe?.length) {
+                      <span
+                        class="tabular-nums"
+                        title="Vem da ficha técnica. Para mudar, edite a ficha."
+                        [attr.data-testid]="'custo-ficha-' + p.id"
+                        >{{ fmtBRL(p.cost) }}</span
+                      >
+                    } @else {
+                      <input
+                        appMoneyInput
+                        type="text"
+                        inputmode="decimal"
+                        [value]="f().custo"
+                        (input)="setF('custo', inputValue($event))"
+                        [attr.aria-label]="'Custo de ' + p.name"
+                        placeholder="0,00"
+                        [class]="inputClass + ' w-20 max-sm:w-full !h-8 text-right'"
+                      />
+                    }
                   </td>
                   <td
                     class="py-2 pr-3 text-right tabular-nums max-sm:w-[calc(50%-0.375rem)] max-sm:p-0 max-sm:text-left"
@@ -297,7 +306,23 @@
                   </td>
                 } @else {
                   <td class="py-2 pr-3 font-medium max-sm:w-full max-sm:p-0">
+                    @if (fotos()[p.id]; as foto) {
+                      <img
+                        [src]="foto.url"
+                        alt=""
+                        class="inline-block size-8 rounded-lg object-cover align-middle mr-2"
+                        [attr.data-testid]="'foto-' + p.id"
+                      />
+                    }
                     {{ p.name }}
+                    @if (p.recipe?.length) {
+                      <span
+                        class="ml-1 inline-flex items-center gap-0.5 text-[11px] font-normal text-ocean align-middle"
+                        title="O custo vem da ficha técnica e acompanha o custo dos insumos"
+                        [attr.data-testid]="'tem-ficha-' + p.id"
+                        ><app-icon name="receipt_long" [style]="{ fontSize: '14px' }" />ficha</span
+                      >
+                    }
                     @if (!p.active) {
                       <span class="ml-1 text-[11px] text-muted-foreground">(inativo)</span>
                     }
@@ -434,6 +459,15 @@
                     >
                       Editar
                     </button>
+                    <button
+                      type="button"
+                      (click)="abrirFicha(p)"
+                      [disabled]="busyId() === p.id"
+                      [attr.data-testid]="'abrir-ficha-' + p.id"
+                      class="h-8 px-3 rounded-lg text-[12px] font-medium text-muted-foreground hover:bg-muted cursor-pointer"
+                    >
+                      Ficha e foto
+                    </button>
                     <span class="inline-flex items-center gap-2 align-middle ml-1">
                       <span
                         class="text-[12px]"
@@ -448,6 +482,15 @@
                         (changed)="alternarAtivo(p)"
                       />
                     </span>
+                  } @else if (p.recipe?.length) {
+                    <button
+                      type="button"
+                      (click)="abrirFicha(p)"
+                      [attr.data-testid]="'abrir-ficha-' + p.id"
+                      class="h-8 px-3 rounded-lg text-[12px] font-medium text-muted-foreground hover:bg-muted cursor-pointer"
+                    >
+                      Ver ficha
+                    </button>
                   }
                 </td>
               </tr>
@@ -543,3 +586,214 @@
     >
   </p>
 </div>
+
+<!-- Fase 2: ficha técnica e foto do prato -->
+@if (fichaPrato(); as p) {
+  <app-modal
+    [title]="p.name"
+    subtitle="Ficha técnica (o que vai numa porção) e foto do prato."
+    (closed)="fecharFicha()"
+  >
+    <div class="space-y-5">
+      <section class="flex items-center gap-4" aria-label="Foto do prato">
+        @if (fotos()[p.id]; as foto) {
+          <img
+            [src]="foto.url"
+            [alt]="'Foto de ' + p.name"
+            class="size-24 rounded-xl object-cover border border-border"
+            data-testid="ficha-foto"
+          />
+        } @else {
+          <div
+            class="size-24 rounded-xl border border-dashed border-border grid place-items-center text-muted-foreground"
+          >
+            <app-icon name="photo_camera" [style]="{ fontSize: '28px' }" />
+          </div>
+        }
+        @if (podeEditar()) {
+          <div class="flex flex-col gap-2 items-start">
+            <label
+              class="h-9 px-3 inline-flex items-center gap-1.5 rounded-xl border border-border text-sm cursor-pointer hover:bg-muted"
+            >
+              <app-icon name="upload" [style]="{ fontSize: '18px' }" />
+              {{ enviandoFoto() ? 'Enviando…' : fotos()[p.id] ? 'Trocar foto' : 'Escolher foto' }}
+              <input
+                type="file"
+                class="sr-only"
+                [accept]="FOTO_ACCEPT"
+                [disabled]="enviandoFoto()"
+                (change)="escolherFoto($event)"
+                data-testid="ficha-foto-input"
+              />
+            </label>
+            @if (fotos()[p.id]) {
+              <button
+                type="button"
+                (click)="removerFoto()"
+                [disabled]="enviandoFoto()"
+                class="text-[12px] text-muted-foreground hover:underline cursor-pointer"
+              >
+                Remover foto
+              </button>
+            }
+            <span class="text-[11px] text-muted-foreground"
+              >JPG, PNG ou WebP. O Mintly reduz a foto antes de enviar.</span
+            >
+          </div>
+        }
+      </section>
+
+      <section aria-label="Ficha técnica">
+        <h3 class="text-sm font-semibold">Ficha técnica</h3>
+        <p class="text-[12px] text-muted-foreground mb-3">
+          Quanto de cada insumo vai em uma porção. Com a ficha, o custo do prato é calculado pelo
+          custo dos insumos no estoque e se atualiza sozinho a cada compra.
+        </p>
+
+        @if (estoqueCarregado() && insumosEstoque().length === 0) {
+          <p class="text-sm rounded-xl bg-muted px-3 py-2" data-testid="ficha-sem-insumos">
+            Nenhum insumo cadastrado ainda.
+            <a routerLink="/estoque" class="font-semibold text-ocean hover:underline"
+              >Cadastre os insumos no Estoque</a
+            >
+            e volte aqui para montar a ficha.
+          </p>
+        } @else {
+          <div class="space-y-2">
+            @for (l of linhas(); track l.chave) {
+              <div class="grid grid-cols-[1fr_5.5rem_4.5rem_auto] gap-2 items-center">
+                <select
+                  [value]="l.stockItemId"
+                  (change)="setLinha(l.chave, 'stockItemId', inputValue($event))"
+                  [disabled]="!podeEditar()"
+                  [attr.aria-label]="'Insumo da linha'"
+                  [class]="inputClass + ' w-full min-w-0'"
+                >
+                  <option value="">Escolha…</option>
+                  @for (i of opcoesInsumo(l); track i.id) {
+                    <option [value]="i.id" [selected]="i.id === l.stockItemId">
+                      {{ i.name }}{{ i.ativo ? '' : ' (inativo)' }}
+                    </option>
+                  }
+                </select>
+                <input
+                  inputmode="decimal"
+                  [value]="l.qtd"
+                  (input)="setLinha(l.chave, 'qtd', inputValue($event))"
+                  [disabled]="!podeEditar()"
+                  placeholder="Qtd."
+                  [attr.aria-label]="'Quantidade por porção'"
+                  [class]="inputClass + ' w-full text-right'"
+                />
+                <select
+                  [value]="l.unidade"
+                  (change)="setLinha(l.chave, 'unidade', inputValue($event))"
+                  [disabled]="!podeEditar() || !l.stockItemId"
+                  [attr.aria-label]="'Unidade'"
+                  [class]="inputClass + ' w-full'"
+                >
+                  @for (u of unidadesDe(l); track u) {
+                    <option [value]="u" [selected]="u === l.unidade">
+                      {{ u === 'l' ? 'L' : u }}
+                    </option>
+                  }
+                </select>
+                @if (podeEditar()) {
+                  <button
+                    type="button"
+                    (click)="removerLinha(l.chave)"
+                    class="size-9 grid place-items-center rounded-lg text-muted-foreground hover:bg-muted cursor-pointer"
+                    [attr.aria-label]="'Tirar a linha'"
+                  >
+                    <app-icon name="close" [style]="{ fontSize: '18px' }" />
+                  </button>
+                } @else {
+                  <span></span>
+                }
+                @if (l.stockItemId) {
+                  <p class="col-span-4 -mt-1 text-[11px] text-muted-foreground tabular-nums">
+                    @if (semCompra(l)) {
+                      <span class="text-warning"
+                        >Sem compra registrada: entra com custo R$ 0,00 até a primeira compra.</span
+                      >
+                    } @else if (custoLinha(l) !== null) {
+                      {{ fmtBRL(custoLinha(l)!) }} na porção ·
+                      {{
+                        fmtCustoUnidade(
+                          insumoPorId().get(l.stockItemId)!.qtyOnHand > 0
+                            ? insumoPorId().get(l.stockItemId)!.avgUnitCost
+                            : (insumoPorId().get(l.stockItemId)!.lastUnitCost ?? 0),
+                          insumoPorId().get(l.stockItemId)!.unit
+                        )
+                      }}
+                    }
+                  </p>
+                }
+              </div>
+            } @empty {
+              <p class="text-[12px] text-muted-foreground">
+                Sem ficha: o custo de {{ p.name }} é o digitado em Editar.
+              </p>
+            }
+          </div>
+          @if (podeEditar() && linhas().length < LINHAS_MAX) {
+            <button
+              type="button"
+              (click)="addLinha()"
+              data-testid="ficha-add-linha"
+              class="mt-3 h-9 px-3 inline-flex items-center gap-1.5 rounded-xl border border-border text-sm cursor-pointer hover:bg-muted"
+            >
+              <app-icon name="add" [style]="{ fontSize: '18px' }" /> Adicionar insumo
+            </button>
+          }
+
+          @if (linhas().length) {
+            <div
+              class="mt-4 rounded-xl bg-muted px-3 py-2 flex flex-wrap justify-between gap-2 text-sm"
+              data-testid="ficha-total"
+            >
+              <span>Custo da porção</span>
+              <strong class="tabular-nums">{{ fmtBRL(fichaCusto().total) }}</strong>
+              @if (p.price > 0) {
+                <span class="w-full text-[12px] text-muted-foreground tabular-nums">
+                  Preço {{ fmtBRL(p.price) }} · sobra {{ fmtBRL(p.price - fichaCusto().total) }} por
+                  porção
+                </span>
+              }
+            </div>
+          }
+        }
+      </section>
+    </div>
+    <div slot="footer" class="flex flex-wrap justify-end gap-2">
+      @if (podeEditar() && p.recipe?.length) {
+        <button
+          type="button"
+          (click)="removerFicha()"
+          [disabled]="salvandoFicha()"
+          class="h-10 px-4 rounded-xl text-sm text-muted-foreground hover:bg-muted cursor-pointer mr-auto"
+        >
+          Remover ficha
+        </button>
+      }
+      <button
+        type="button"
+        (click)="fecharFicha()"
+        class="h-10 px-4 rounded-xl text-sm hover:bg-muted cursor-pointer"
+      >
+        {{ podeEditar() ? 'Cancelar' : 'Fechar' }}
+      </button>
+      @if (podeEditar()) {
+        <button
+          type="button"
+          (click)="salvarFicha()"
+          [disabled]="salvandoFicha() || (!linhas().length && !p.recipe?.length)"
+          data-testid="ficha-salvar"
+          class="h-10 px-4 rounded-xl bg-mint text-primary-foreground text-sm font-medium disabled:opacity-60 cursor-pointer"
+        >
+          {{ salvandoFicha() ? 'Salvando…' : 'Salvar ficha' }}
+        </button>
+      }
+    </div>
+  </app-modal>
+}

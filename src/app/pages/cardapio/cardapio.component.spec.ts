@@ -5,6 +5,7 @@ import { CardapioComponent, DESTAQUE_MS } from './cardapio.component';
 import { CardapioService, Prato } from '../../services/cardapio.service';
 import { ToastService } from '../../shared/toast.service';
 import { AuthService } from '../../services/auth.service';
+import { EstoqueService } from '../../services/estoque.service';
 
 const agora = new Date().toISOString();
 
@@ -48,6 +49,8 @@ describe('CardapioComponent', () => {
       changePrice: vi.fn(() => Promise.resolve()),
       keepPrice: vi.fn(() => Promise.resolve()),
       setActive: vi.fn(() => Promise.resolve()),
+      fotos: signal({}),
+      carregarFotos: vi.fn(() => Promise.resolve()),
       errorMessage: (e: unknown) => String(e),
     };
     const toast = { success: vi.fn(), error: vi.fn(), successWithAction: vi.fn() };
@@ -55,6 +58,14 @@ describe('CardapioComponent', () => {
       providers: [
         { provide: AuthService, useValue: { podeMudarCadastros: signal(true) } },
         provideRouter([]),
+        {
+          provide: EstoqueService,
+          useValue: {
+            insumos: signal([]),
+            carregado: signal(true),
+            refresh: vi.fn(() => Promise.resolve()),
+          },
+        },
         { provide: CardapioService, useValue: svc },
         { provide: ToastService, useValue: toast },
         {

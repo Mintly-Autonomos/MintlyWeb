@@ -1,6 +1,6 @@
 import { Injectable, signal, computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
-import type { Headers, MenuCategoryProfile, PriceSensitivity } from 'mintly-lib';
+import type { Headers, MenuCategoryProfile, PriceSensitivity, RecipeLine } from 'mintly-lib';
 import { environment } from '../../environments/environment';
 import { AuthService } from './auth.service';
 import { apiErrorInfo } from '../shared/api-error';
@@ -293,6 +293,70 @@ export class CardapioService {
       await this.call((headers) => this.menuClient.keepPrice(id, headers));
     }
     await this.refresh();
+  }
+
+  // ── Fase 2: ficha técnica e foto do prato ──
+
+  /** Fotos já baixadas, por prato. `em` é o `photoUpdatedAt` da foto guardada (trocou a foto, baixa de novo). */
+  readonly fotos = signal<Record<string, { em: string; url: string }>>({});
+
+  /** Baixa as fotos que faltam (ou que mudaram). A lista do cardápio não traz a foto, só a data dela. */
+  async carregarFotos(pratos: Prato[]): Promise<void> {
+    if (environment.useMocks) return;
+    const faltam = pratos.filter(
+      (p) => p.photoUpdatedAt && this.fotos()[p.id]?.em !== p.photoUpdatedAt,
+    );
+    await Promise.all(
+      faltam.map(async (p) => {
+        try {
+          const res = await this.call((headers) => this.menuClient.photo(p.id, headers));
+          const url = res.payload?.photo;
+          if (url) this.fotos.update((f) => ({ ...f, [p.id]: { em: p.photoUpdatedAt!, url } }));
+        } catch {
+          // Foto é enfeite: se falhar, a lista continua sem ela.
+        }
+      }),
+    );
+  }
+
+  /** Troca a ficha técnica. Lista vazia remove a ficha (o custo volta a ser digitado). */
+  async salvarFicha(id: string, recipe: RecipeLine[]): Promise<void> {
+    if (environment.useMocks) {
+      await delay();
+      const p = this.mockStore.find((x) => x.id === id);
+      if (p) {
+        if (recipe.length) p.recipe = recipe;
+        else delete p.recipe;
+      }
+    } else {
+      await this.call((headers) => this.menuClient.updateRecipe(id, recipe, headers));
+    }
+    await this.refreshPratos();
+  }
+
+  /** Troca a foto do prato (data URL já comprimido). */
+  async salvarFoto(id: string, url: string): Promise<void> {
+    if (!environment.useMocks) {
+      const res = await this.call((headers) => this.menuClient.updatePhoto(id, url, headers));
+      const em = res.payload?.photoUpdatedAt;
+      this.fotos.update((f) => ({
+        ...f,
+        [id]: { em: em ? new Date(em).toISOString() : new Date().toISOString(), url },
+      }));
+    }
+    await this.refreshPratos();
+  }
+
+  async removerFoto(id: string): Promise<void> {
+    if (!environment.useMocks) {
+      await this.call((headers) => this.menuClient.removePhoto(id, headers));
+    }
+    this.fotos.update((f) => {
+      const resto = { ...f };
+      delete resto[id];
+      return resto;
+    });
+    await this.refreshPratos();
   }
 
   async setActive(id: string, active: boolean): Promise<void> {
