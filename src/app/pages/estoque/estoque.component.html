@@ -472,6 +472,12 @@
                   <span class="text-muted-foreground"
                     >· {{ fmtDia(m.date) }}{{ m.note ? ' · ' + m.note : '' }}</span
                   >
+                  @if (m.missingQty) {
+                    <span class="block text-[12px] text-warning" data-testid="faltou"
+                      >Faltaram {{ fmtQtd(m.missingQty, i.unit) }} no estoque para esta venda:
+                      confira ou faça uma contagem.</span
+                    >
+                  }
                 </span>
                 <span
                   class="tabular-nums"

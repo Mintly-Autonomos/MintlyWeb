@@ -143,6 +143,27 @@ describe('Insumos (estoque)', () => {
     });
   });
 
+  it('histórico mostra a baixa pela venda e avisa quanto faltou', async () => {
+    const { c, svc, fixture, el } = montar();
+    svc.historico.mockResolvedValueOnce([
+      {
+        _id: 'm1',
+        stockItemId: 'tom',
+        kind: StockMoveKind.Sale,
+        qty: -1000,
+        value: -11.11,
+        missingQty: 500,
+        lots: [],
+        date: '2026-12-17T15:00:00.000Z',
+      },
+    ] as never);
+    await c.abrir(tomate);
+    fixture.detectChanges();
+    const historico = el.querySelector('[data-testid="historico-insumo"]')?.textContent ?? '';
+    expect(historico).toContain('Venda');
+    expect(el.querySelector('[data-testid="faltou"]')?.textContent).toContain('Faltaram 500 g');
+  });
+
   it('perfil Operação não vê "Novo insumo", mas registra compra', () => {
     const { el } = montar(false);
     expect(el.querySelector('[data-testid="novo-insumo"]')).toBeNull();
