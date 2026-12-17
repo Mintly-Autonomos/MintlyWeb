@@ -1,5 +1,5 @@
 import { PRICE_REVIEW_ALERT_DAYS } from 'mintly-lib';
-import type { PriceSensitivity } from 'mintly-lib';
+import type { PriceSensitivity, RecipeLine } from 'mintly-lib';
 import { addDays } from './previsoes.builder';
 import { volumeNovo } from './cardapio-elasticidade';
 
@@ -26,6 +26,10 @@ export interface Prato {
   priceUpdatedAt: string;
   /** Última revisão do preço (mudou o valor ou escolheu manter): base do aviso. */
   priceReviewedAt: string;
+  /** Fase 2: ficha técnica (insumo e quantidade por porção, na unidade-base). Com ela, o custo vem dos insumos. */
+  recipe?: RecipeLine[];
+  /** Fase 2: quando a foto do prato mudou. Ausente = sem foto. */
+  photoUpdatedAt?: string;
 }
 
 export type PratoAlerta = Prato & { daysSinceReview: number };
@@ -75,9 +79,15 @@ export function toPrato(raw: {
   priceUpdatedAt: unknown;
   priceReviewedAt: unknown;
   priceSensitivity?: PriceSensitivity | null;
+  recipe?: RecipeLine[];
+  photoUpdatedAt?: unknown;
 }): Prato {
   return {
     ...(raw.priceSensitivity ? { priceSensitivity: raw.priceSensitivity } : {}),
+    ...(raw.recipe?.length
+      ? { recipe: raw.recipe.map((l) => ({ stockItemId: l.stockItemId, qty: l.qty })) }
+      : {}),
+    ...(raw.photoUpdatedAt ? { photoUpdatedAt: iso(raw.photoUpdatedAt) } : {}),
     id: (raw._id ?? raw.id) as string,
     name: raw.name,
     // Texto vazio (apagou a categoria ao editar) vale "sem categoria", igual a ausente.

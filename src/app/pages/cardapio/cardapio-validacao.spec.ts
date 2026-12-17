@@ -4,6 +4,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { CardapioService } from '../../services/cardapio.service';
 import { ToastService } from '../../shared/toast.service';
 import { AuthService } from '../../services/auth.service';
+import { EstoqueService } from '../../services/estoque.service';
 import { CardapioComponent } from './cardapio.component';
 
 interface Interno {
@@ -17,6 +18,14 @@ describe('Cardápio: novo prato (relatório, seção 10.4)', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
+        {
+          provide: EstoqueService,
+          useValue: {
+            insumos: signal([]),
+            carregado: signal(true),
+            refresh: vi.fn(() => Promise.resolve()),
+          },
+        },
         { provide: AuthService, useValue: { podeMudarCadastros: signal(true) } },
         {
           provide: CardapioService,
@@ -26,6 +35,8 @@ describe('Cardápio: novo prato (relatório, seção 10.4)', () => {
             loading: signal(false),
             refresh: vi.fn(() => Promise.resolve()),
             create: vi.fn(() => Promise.resolve()),
+            fotos: signal({}),
+            carregarFotos: vi.fn(() => Promise.resolve()),
             errorMessage: String,
           },
         },

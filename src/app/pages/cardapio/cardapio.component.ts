@@ -1,11 +1,29 @@
 import { Location } from '@angular/common';
 import {
+  PURCHASE_UNIT_LABEL,
+  PurchaseUnit,
+  RECIPE_LINES_MAX,
   SALES_PROFILE_ELASTICITY,
   SALES_PROFILE_LABEL,
   SalesProfile,
+  StockUnit,
+  formatUnitCost,
+  purchaseUnitsFor,
+  recipeCost,
   suggestSalesProfile,
+  toBaseQty,
 } from 'mintly-lib';
-import { Component, OnDestroy, OnInit, computed, effect, inject, signal } from '@angular/core';
+import type { RecipeCost, RecipeLine, RecipeStockInfo } from 'mintly-lib';
+import {
+  Component,
+  OnDestroy,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { IconComponent } from '../../shared/icon.component';
 import { ToggleComponent } from '../../shared/toggle.component';
@@ -25,6 +43,24 @@ import {
   tempoLabel,
 } from '../../services/cardapio.builder';
 import { AuthService } from '../../services/auth.service';
+import { EstoqueService, Insumo } from '../../services/estoque.service';
+import { ModalComponent } from '../../shared/modal.component';
+import { FOTO_PRATO_ACCEPT, comprimirFotoPrato } from '../../shared/foto-prato';
+
+/** Uma linha da ficha técnica sendo editada (a quantidade ainda como texto, na unidade escolhida). */
+export interface LinhaFicha {
+  chave: number;
+  stockItemId: string;
+  qtd: string;
+  unidade: PurchaseUnit;
+}
+
+/** Unidade em que a ficha mostra cada medida: porção se pesa em gramas e ml. */
+const UNIDADE_FICHA: Record<StockUnit, PurchaseUnit> = {
+  [StockUnit.Gram]: PurchaseUnit.G,
+  [StockUnit.Milliliter]: PurchaseUnit.Ml,
+  [StockUnit.Unit]: PurchaseUnit.Un,
+};
 
 const INPUT =
   'h-10 rounded-xl border border-border bg-card px-3 text-sm outline-none focus:ring-2 focus:ring-mint/40 focus:border-mint';
@@ -46,6 +82,7 @@ export const DESTAQUE_MS = 4000;
     ChipComponent,
     EmptyStateComponent,
     MoneyInputDirective,
+    ModalComponent,
     RouterLink,
     ToggleComponent,
   ],
@@ -58,6 +95,7 @@ export class CardapioComponent implements OnInit, OnDestroy {
   private toast = inject(ToastService);
   private route = inject(ActivatedRoute);
   private location = inject(Location);
+  private estoque = inject(EstoqueService);
 
   protected readonly fmtBRL = formatBRL;
   protected readonly inputClass = INPUT;
@@ -161,6 +199,207 @@ export class CardapioComponent implements OnInit, OnDestroy {
       this.svc.pratos();
       this.tryFocus();
     });
+    // Fase 2: as fotos vêm à parte (a lista só diz quando cada uma mudou).
+    effect(() => {
+      const pratos = this.svc.pratos();
+      untracked(() => void this.svc.carregarFotos(pratos));
+    });
+  }
+
+  // ── Fase 2: ficha técnica e foto do prato ──
+  protected readonly fotos = this.svc.fotos;
+  protected readonly FOTO_ACCEPT = FOTO_PRATO_ACCEPT;
+  protected readonly UNIDADE_LABEL = PURCHASE_UNIT_LABEL;
+  protected readonly LINHAS_MAX = RECIPE_LINES_MAX;
+  protected readonly fmtCustoUnidade = formatUnitCost;
+  /** Prato com o modal "Ficha e foto" aberto. */
+  protected fichaId = signal<string | null>(null);
+  protected fichaPrato = computed(
+    () => this.svc.pratos().find((p) => p.id === this.fichaId()) ?? null,
+  );
+  protected linhas = signal<LinhaFicha[]>([]);
+  protected salvandoFicha = signal(false);
+  protected enviandoFoto = signal(false);
+  private proximaChave = 1;
+
+  protected insumosEstoque = this.estoque.insumos;
+  protected estoqueCarregado = this.estoque.carregado;
+  protected insumoPorId = computed(() => new Map(this.estoque.insumos().map((i) => [i.id, i])));
+  /** Insumos que podem entrar numa linha: os ativos, mais o que a linha já usa (mesmo inativo). */
+  protected opcoesInsumo(linha: LinhaFicha): Insumo[] {
+    return this.estoque
+      .insumos()
+      .filter((i) => i.ativo || i.id === linha.stockItemId)
+      .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  }
+  protected unidadesDe(linha: LinhaFicha): PurchaseUnit[] {
+    const i = this.insumoPorId().get(linha.stockItemId);
+    return i ? purchaseUnitsFor(i.unit as StockUnit) : [];
+  }
+
+  /** A ficha em edição, convertida para a unidade-base. Linhas incompletas ficam de fora. */
+  protected fichaEditada = computed<RecipeLine[]>(() => {
+    const out: RecipeLine[] = [];
+    for (const l of this.linhas()) {
+      const i = this.insumoPorId().get(l.stockItemId);
+      const n = this.num(l.qtd);
+      if (!i || !(n > 0)) continue;
+      const base = toBaseQty(n, l.unidade, i.unit as StockUnit);
+      if (base !== null && base > 0) out.push({ stockItemId: l.stockItemId, qty: base });
+    }
+    return out;
+  });
+
+  /** Custo da porção calculado na hora, com o custo atual de cada insumo (o mesmo cálculo da API). */
+  protected fichaCusto = computed<RecipeCost>(() => {
+    const info = new Map<string, RecipeStockInfo>();
+    for (const i of this.estoque.insumos()) {
+      info.set(i.id, {
+        qtyOnHand: i.qtyOnHand,
+        avgUnitCost: i.avgUnitCost,
+        lastUnitCost: i.lastUnitCost,
+      });
+    }
+    return recipeCost(this.fichaEditada(), info);
+  });
+
+  /** Custo de uma linha da ficha (para mostrar ao lado dela). */
+  protected custoLinha(linha: LinhaFicha): number | null {
+    const c = this.fichaCusto().lines.find((l) => l.stockItemId === linha.stockItemId);
+    return c ? c.cost : null;
+  }
+
+  protected semCompra(linha: LinhaFicha): boolean {
+    return !!this.fichaCusto().lines.find((l) => l.stockItemId === linha.stockItemId)?.noCost;
+  }
+
+  /** Motivo para não salvar a ficha, ou `null`. */
+  protected problemaFicha = computed<string | null>(() => {
+    const ls = this.linhas();
+    if (ls.some((l) => !l.stockItemId)) return 'Escolha o insumo de cada linha (ou tire a linha).';
+    if (ls.some((l) => !(this.num(l.qtd) > 0)))
+      return 'Informe quanto de cada insumo vai numa porção.';
+    const ids = ls.map((l) => l.stockItemId);
+    if (new Set(ids).size !== ids.length)
+      return 'Cada insumo entra uma vez só: some as quantidades na mesma linha.';
+    return null;
+  });
+
+  abrirFicha(p: Prato): void {
+    this.fichaId.set(p.id);
+    this.linhas.set(
+      (p.recipe ?? []).map((l) => {
+        const i = this.insumoPorId().get(l.stockItemId);
+        return {
+          chave: this.proximaChave++,
+          stockItemId: l.stockItemId,
+          qtd: String(l.qty).replace('.', ','),
+          unidade: i ? UNIDADE_FICHA[i.unit as StockUnit] : PurchaseUnit.G,
+        };
+      }),
+    );
+    // Insumos com o custo de agora: a conta da ficha usa o custo médio dos lotes.
+    this.estoque.refresh().catch(() => this.toast.error('Não foi possível carregar os insumos.'));
+  }
+
+  fecharFicha(): void {
+    this.fichaId.set(null);
+    this.linhas.set([]);
+  }
+
+  addLinha(): void {
+    if (this.linhas().length >= RECIPE_LINES_MAX) return;
+    this.linhas.update((ls) => [
+      ...ls,
+      { chave: this.proximaChave++, stockItemId: '', qtd: '', unidade: PurchaseUnit.G },
+    ]);
+  }
+
+  removerLinha(chave: number): void {
+    this.linhas.update((ls) => ls.filter((l) => l.chave !== chave));
+  }
+
+  setLinha(chave: number, campo: 'stockItemId' | 'qtd' | 'unidade', valor: string): void {
+    this.linhas.update((ls) =>
+      ls.map((l) => {
+        if (l.chave !== chave) return l;
+        if (campo !== 'stockItemId') return { ...l, [campo]: valor };
+        const i = this.insumoPorId().get(valor);
+        // Trocou o insumo: a unidade passa a ser a dele (gramas, ml ou unidade).
+        return {
+          ...l,
+          stockItemId: valor,
+          unidade: i ? UNIDADE_FICHA[i.unit as StockUnit] : l.unidade,
+        };
+      }),
+    );
+  }
+
+  async salvarFicha(): Promise<void> {
+    const p = this.fichaPrato();
+    const problema = this.problemaFicha();
+    if (!p) return;
+    if (problema) {
+      this.toast.error(problema);
+      return;
+    }
+    const recipe = this.fichaEditada();
+    this.salvandoFicha.set(true);
+    try {
+      await this.svc.salvarFicha(p.id, recipe);
+      const custo = this.svc.pratos().find((x) => x.id === p.id)?.cost ?? 0;
+      this.toast.success(
+        recipe.length
+          ? `Ficha técnica salva. O custo de ${p.name} agora é ${formatBRL(custo)} e acompanha o custo dos insumos.`
+          : `Ficha técnica removida. O custo de ${p.name} volta a ser digitado.`,
+      );
+      this.fecharFicha();
+    } catch (err) {
+      this.toast.error(this.svc.errorMessage(err, 'Não foi possível salvar a ficha técnica.'));
+    } finally {
+      this.salvandoFicha.set(false);
+    }
+  }
+
+  async removerFicha(): Promise<void> {
+    this.linhas.set([]);
+    await this.salvarFicha();
+  }
+
+  async escolherFoto(ev: Event): Promise<void> {
+    const input = ev.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    const p = this.fichaPrato();
+    if (!file || !p) return;
+    this.enviandoFoto.set(true);
+    try {
+      const url = await comprimirFotoPrato(file);
+      await this.svc.salvarFoto(p.id, url);
+      this.toast.success(`Foto de ${p.name} salva.`);
+    } catch (err) {
+      this.toast.error(
+        err instanceof Error && !('status' in err)
+          ? err.message
+          : this.svc.errorMessage(err, 'Não foi possível salvar a foto.'),
+      );
+    } finally {
+      this.enviandoFoto.set(false);
+    }
+  }
+
+  async removerFoto(): Promise<void> {
+    const p = this.fichaPrato();
+    if (!p) return;
+    this.enviandoFoto.set(true);
+    try {
+      await this.svc.removerFoto(p.id);
+      this.toast.success(`Foto de ${p.name} removida.`);
+    } catch (err) {
+      this.toast.error(this.svc.errorMessage(err, 'Não foi possível remover a foto.'));
+    } finally {
+      this.enviandoFoto.set(false);
+    }
   }
 
   ngOnDestroy(): void {
@@ -322,7 +561,8 @@ export class CardapioComponent implements OnInit, OnDestroy {
       await this.svc.update(p.id, {
         name: v.nome.trim(),
         category: v.categoria.trim(),
-        cost: custo,
+        // Com ficha técnica o custo é calculado pela API: não se manda.
+        ...(p.recipe?.length ? {} : { cost: custo }),
       });
       // Preço só vai pelo endpoint próprio quando mudou: é ele que conta como revisão de preço.
       if (preco !== p.price) await this.svc.changePrice(p.id, preco);
