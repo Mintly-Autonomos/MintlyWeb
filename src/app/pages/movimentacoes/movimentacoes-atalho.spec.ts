@@ -11,6 +11,7 @@ import { MovimentacoesComponent } from './movimentacoes.component';
 interface Interno {
   form(): { type: string };
   creating(): boolean;
+  compraDeInsumo(): void;
 }
 
 describe('Movimentações: atalho ?nova= (vindo dos estados vazios)', () => {
@@ -67,5 +68,11 @@ describe('Movimentações: atalho ?nova= (vindo dos estados vazios)', () => {
     expect(montar({}).c.creating()).toBe(false);
     TestBed.resetTestingModule();
     expect(montar({ nova: 'qualquer' }).c.creating()).toBe(false);
+  });
+
+  it('"Compra de insumo" leva para a compra no estoque (fase 2)', () => {
+    const { c, navigate } = montar({});
+    c.compraDeInsumo();
+    expect(navigate).toHaveBeenCalledWith(['/estoque/compra']);
   });
 });

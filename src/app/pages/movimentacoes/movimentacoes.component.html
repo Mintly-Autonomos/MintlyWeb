@@ -18,6 +18,17 @@
         <app-icon name="school" [style]="{ fontSize: '20px' }" /><span>Como lançar?</span>
       </button>
       <button
+        type="button"
+        (click)="compraDeInsumo()"
+        data-testid="compra-insumo"
+        title="Registra a compra no estoque (lotes, custo por kg, vencimento) e lança a saída aqui"
+        class="flex flex-1 sm:flex-none justify-center items-center gap-1.5 sm:gap-2 whitespace-nowrap h-10 px-3 sm:px-4 rounded-xl border border-border bg-card text-foreground text-sm font-medium hover:bg-muted transition cursor-pointer"
+      >
+        <app-icon name="shopping_basket" [style]="{ fontSize: '20px' }" /><span
+          >Compra de insumo</span
+        >
+      </button>
+      <button
         (click)="openCreate('expense')"
         class="flex flex-1 sm:flex-none justify-center items-center gap-1.5 sm:gap-2 whitespace-nowrap h-10 px-3 sm:px-4 rounded-xl border border-border bg-card text-foreground text-sm font-medium hover:bg-muted transition cursor-pointer"
       >
