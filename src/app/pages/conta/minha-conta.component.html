@@ -1,0 +1,936 @@
+<app-modal
+  [open]="aberto()"
+  title="Minha conta"
+  [subtitle]="dados()?.email ?? ''"
+  size="lg"
+  (closed)="closed.emit()"
+>
+  @if (!dados()) {
+    <p class="py-10 text-center text-[13px] text-muted-foreground" data-testid="conta-carregando">
+      @if (ocupado() === 'carregar') {
+        Carregando sua conta…
+      } @else {
+        Não foi possível carregar sua conta.
+      }
+    </p>
+  } @else {
+    <div class="space-y-5">
+      @if (ehDono()) {
+        <div
+          class="inline-flex items-center gap-1 p-1 rounded-full border border-border bg-card"
+          role="tablist"
+        >
+          @for (a of ['dados', 'restaurante']; track a) {
+            <button
+              type="button"
+              role="tab"
+              [attr.aria-selected]="aba() === a"
+              [attr.data-testid]="'aba-' + a"
+              (click)="aba.set($any(a))"
+              [class]="
+                'h-8 px-4 rounded-full text-[13px] font-semibold transition-colors cursor-pointer ' +
+                (aba() === a
+                  ? 'bg-mint-soft text-ocean'
+                  : 'text-muted-foreground hover:bg-muted hover:text-foreground')
+              "
+            >
+              {{ a === 'dados' ? 'Meus dados' : 'Restaurante' }}
+            </button>
+          }
+        </div>
+      }
+
+      @if (aba() === 'dados') {
+        <!-- Dados pessoais -->
+        <section class="rounded-2xl border border-border p-4 space-y-3" data-testid="secao-dados">
+          <h4 class="text-[14px] font-bold">Dados pessoais</h4>
+          <div class="flex items-center gap-4" data-testid="bloco-foto">
+            @if (foto(); as src) {
+              <img
+                [src]="src"
+                alt="Sua foto de perfil"
+                class="h-16 w-16 rounded-full object-cover shrink-0"
+                data-testid="foto-atual"
+              />
+            } @else {
+              <div
+                class="h-16 w-16 rounded-full bg-ocean text-white grid place-items-center text-lg font-semibold shrink-0"
+                data-testid="foto-iniciais"
+              >
+                {{ iniciais() }}
+              </div>
+            }
+            <div class="space-y-1.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  (click)="escolherFoto()"
+                  [disabled]="ocupado() === 'foto'"
+                  class="h-9 px-4 rounded-full text-[13px] font-semibold border border-border hover:bg-muted cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  data-testid="trocar-foto"
+                >
+                  {{ foto() ? 'Trocar foto' : 'Adicionar foto' }}
+                </button>
+                @if (foto()) {
+                  <button
+                    type="button"
+                    (click)="removerFoto()"
+                    [disabled]="ocupado() === 'foto'"
+                    class="h-9 px-3 rounded-full text-[13px] font-semibold text-muted-foreground hover:bg-muted cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    data-testid="remover-foto"
+                  >
+                    Remover
+                  </button>
+                }
+              </div>
+              @if (erros().foto; as e) {
+                <p class="text-[12.5px] text-error" role="alert">{{ e }}</p>
+              }
+            </div>
+            <input
+              #fotoInput
+              type="file"
+              class="hidden"
+              [accept]="avatarAccept"
+              (change)="trocarFoto($event)"
+              data-testid="arquivo-foto"
+            />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="block">
+              <span class="text-[12px] font-medium block mb-1">Nome</span>
+              <input
+                type="text"
+                maxlength="80"
+                [value]="nome()"
+                (input)="nome.set(valor($event))"
+                [class]="inputClass"
+                data-testid="campo-nome"
+              />
+            </label>
+            <label class="block">
+              <span class="text-[12px] font-medium block mb-1">Telefone</span>
+              <input
+                type="tel"
+                maxlength="20"
+                [value]="telefone()"
+                (input)="telefone.set(valor($event))"
+                placeholder="(11) 99999-0000"
+                [class]="inputClass"
+                data-testid="campo-telefone"
+              />
+            </label>
+          </div>
+          @if (erros().dados; as e) {
+            <p class="text-[12.5px] text-error" role="alert">{{ e }}</p>
+          }
+          <button
+            type="button"
+            (click)="salvarDados()"
+            [disabled]="!dadosMudaram() || !dadosValidos() || ocupado() === 'dados'"
+            class="h-10 px-5 rounded-full text-sm font-semibold bg-mint text-primary-foreground hover:brightness-95 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            data-testid="salvar-dados"
+          >
+            Salvar dados
+          </button>
+        </section>
+
+        <!-- E-mail -->
+        <section class="rounded-2xl border border-border p-4 space-y-3" data-testid="secao-email">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 class="text-[14px] font-bold">E-mail de acesso</h4>
+              <p class="text-[13px] text-muted-foreground">{{ dados()?.email }}</p>
+            </div>
+            @if (!emailAberto()) {
+              <button
+                type="button"
+                (click)="emailAberto.set(true)"
+                class="h-9 px-4 rounded-full text-[13px] font-semibold border border-border hover:bg-muted cursor-pointer"
+                data-testid="abrir-email"
+              >
+                Alterar e-mail
+              </button>
+            }
+          </div>
+          @if (emailAberto()) {
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label class="block">
+                <span class="text-[12px] font-medium block mb-1">Novo e-mail</span>
+                <input
+                  type="email"
+                  [value]="novoEmail()"
+                  (input)="novoEmail.set(valor($event))"
+                  autocomplete="off"
+                  [class]="inputClass"
+                  data-testid="campo-novo-email"
+                />
+              </label>
+              <label class="block">
+                <span class="text-[12px] font-medium block mb-1">Sua senha atual</span>
+                <input
+                  type="password"
+                  [value]="senhaEmail()"
+                  (input)="senhaEmail.set(valor($event))"
+                  autocomplete="current-password"
+                  [class]="inputClass"
+                  data-testid="campo-senha-email"
+                />
+              </label>
+            </div>
+            @if (erros().email; as e) {
+              <p class="text-[12.5px] text-error" role="alert">{{ e }}</p>
+            }
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                (click)="trocarEmail()"
+                [disabled]="!emailValido() || senhaEmail() === '' || ocupado() === 'email'"
+                class="h-10 px-5 rounded-full text-sm font-semibold bg-mint text-primary-foreground hover:brightness-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                data-testid="trocar-email"
+              >
+                Trocar e-mail
+              </button>
+              <button
+                type="button"
+                (click)="emailAberto.set(false)"
+                class="h-10 px-4 rounded-full text-sm font-medium text-muted-foreground hover:bg-muted cursor-pointer"
+              >
+                Cancelar
+              </button>
+            </div>
+          }
+        </section>
+
+        <!-- Senha -->
+        <section class="rounded-2xl border border-border p-4 space-y-3" data-testid="secao-senha">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 class="text-[14px] font-bold">Senha</h4>
+              <p class="text-[13px] text-muted-foreground">
+                Ao trocar, você sai de todos os aparelhos e entra de novo com a senha nova.
+              </p>
+            </div>
+            @if (!senhaAberta()) {
+              <button
+                type="button"
+                (click)="senhaAberta.set(true)"
+                class="h-9 px-4 rounded-full text-[13px] font-semibold border border-border hover:bg-muted cursor-pointer"
+                data-testid="abrir-senha"
+              >
+                Trocar senha
+              </button>
+            }
+          </div>
+          @if (senhaAberta()) {
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <label class="block">
+                <span class="text-[12px] font-medium block mb-1">Senha atual</span>
+                <input
+                  type="password"
+                  [value]="senhaAtual()"
+                  (input)="senhaAtual.set(valor($event))"
+                  autocomplete="current-password"
+                  [class]="inputClass"
+                  data-testid="campo-senha-atual"
+                />
+              </label>
+              <label class="block">
+                <span class="text-[12px] font-medium block mb-1">Senha nova</span>
+                <input
+                  type="password"
+                  [value]="senhaNova()"
+                  (input)="senhaNova.set(valor($event))"
+                  autocomplete="new-password"
+                  [class]="inputClass"
+                  data-testid="campo-senha-nova"
+                />
+              </label>
+              <label class="block">
+                <span class="text-[12px] font-medium block mb-1">Repita a senha nova</span>
+                <input
+                  type="password"
+                  [value]="senhaConfirma()"
+                  (input)="senhaConfirma.set(valor($event))"
+                  autocomplete="new-password"
+                  [class]="inputClass"
+                  data-testid="campo-senha-confirma"
+                />
+              </label>
+            </div>
+            <p
+              [class]="
+                'text-[12px] ' +
+                (senhaNova() === '' || senhaNovaForte() ? 'text-muted-foreground' : 'text-warning')
+              "
+              data-testid="regra-senha"
+            >
+              Mínimo de 8 caracteres, com letra maiúscula, minúscula e número.
+            </p>
+            @if (senhaConfirma() !== '' && !senhasConferem()) {
+              <p class="text-[12.5px] text-error" data-testid="senhas-diferentes">
+                As senhas não conferem.
+              </p>
+            }
+            @if (erros().senha; as e) {
+              <p class="text-[12.5px] text-error" role="alert">{{ e }}</p>
+            }
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                (click)="trocarSenha()"
+                [disabled]="
+                  senhaAtual() === '' ||
+                  !senhaNovaForte() ||
+                  !senhasConferem() ||
+                  ocupado() === 'senha'
+                "
+                class="h-10 px-5 rounded-full text-sm font-semibold bg-mint text-primary-foreground hover:brightness-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                data-testid="trocar-senha"
+              >
+                Trocar senha
+              </button>
+              <button
+                type="button"
+                (click)="senhaAberta.set(false)"
+                class="h-10 px-4 rounded-full text-sm font-medium text-muted-foreground hover:bg-muted cursor-pointer"
+              >
+                Cancelar
+              </button>
+            </div>
+          }
+        </section>
+      } @else {
+        <!-- Nome do restaurante -->
+        <section
+          class="rounded-2xl border border-border p-4 space-y-3"
+          data-testid="secao-restaurante"
+        >
+          <h4 class="text-[14px] font-bold">Nome do restaurante</h4>
+          <input
+            type="text"
+            maxlength="80"
+            [value]="nomeRest()"
+            (input)="nomeRest.set(valor($event))"
+            [class]="inputClass"
+            aria-label="Nome do restaurante"
+            data-testid="campo-restaurante"
+          />
+          @if (erros().restaurante; as e) {
+            <p class="text-[12.5px] text-error" role="alert">{{ e }}</p>
+          }
+          <button
+            type="button"
+            (click)="salvarRestaurante()"
+            [disabled]="!restauranteMudou() || ocupado() === 'restaurante'"
+            class="h-10 px-5 rounded-full text-sm font-semibold bg-mint text-primary-foreground hover:brightness-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            data-testid="salvar-restaurante"
+          >
+            Salvar nome
+          </button>
+        </section>
+
+        <!-- Equipe e horas (P.4) -->
+        <section class="rounded-2xl border border-border p-4 space-y-3" data-testid="secao-equipe">
+          <div>
+            <h4 class="text-[14px] font-bold">Equipe e horas</h4>
+            <p class="text-[13px] text-muted-foreground">
+              Quem trabalha no restaurante e quantas horas por semana, pelo contrato. Inclua você e
+              quem não usa o Mintly. Não é login: serve para as Previsões dizerem quando reforçar a
+              equipe e quando segurar.
+            </p>
+          </div>
+          @if (equipeEdit().length > 0) {
+            <ul class="space-y-2">
+              @for (p of equipeLinhas(); track $index; let i = $index) {
+                <li class="grid grid-cols-[minmax(0,1fr)_96px_36px] items-start gap-2">
+                  <input
+                    type="text"
+                    maxlength="80"
+                    [value]="p.nome"
+                    (input)="setPessoa(i, 'nome', valor($event))"
+                    placeholder="Nome"
+                    [attr.aria-label]="'Nome da pessoa ' + (i + 1)"
+                    [attr.data-testid]="'equipe-nome-' + i"
+                    [class]="inputClass + (p.nomeOk || !p.nome ? '' : ' border-error')"
+                  />
+                  <div>
+                    <input
+                      type="text"
+                      inputmode="decimal"
+                      [value]="p.horas"
+                      (input)="setPessoa(i, 'horas', valor($event))"
+                      [attr.aria-label]="'Horas por semana de ' + (p.nome || 'pessoa ' + (i + 1))"
+                      [attr.data-testid]="'equipe-horas-' + i"
+                      [class]="
+                        inputClass + ' text-right tabular-nums' + (p.horasOk ? '' : ' border-error')
+                      "
+                    />
+                    <span class="block text-[11px] text-muted-foreground text-right mt-0.5"
+                      >h/semana</span
+                    >
+                  </div>
+                  <button
+                    type="button"
+                    (click)="removerPessoa(i)"
+                    class="h-10 w-9 rounded-lg grid place-items-center text-muted-foreground hover:bg-muted hover:text-error cursor-pointer"
+                    [attr.aria-label]="'Remover ' + (p.nome || 'pessoa ' + (i + 1))"
+                    [attr.data-testid]="'equipe-remover-' + i"
+                  >
+                    <app-icon name="delete" [style]="{ fontSize: '18px' }" />
+                  </button>
+                </li>
+              }
+            </ul>
+            <p class="text-[12.5px] text-muted-foreground tabular-nums" data-testid="equipe-total">
+              Total: {{ fmtHoras(equipeTotalSemana()) }} h por semana (≈
+              {{ Math.round((equipeTotalSemana() * 30.4) / 7) }} h por mês).
+            </p>
+          }
+          @if (!equipeValida()) {
+            <p class="text-[12.5px] text-error" role="alert">
+              Cada pessoa precisa de nome e de 1 a {{ TEAM_MAX_WEEKLY_HOURS }} horas por semana.
+            </p>
+          }
+          @if (erros().equipe; as e) {
+            <p class="text-[12.5px] text-error" role="alert">{{ e }}</p>
+          }
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              (click)="addPessoa()"
+              [disabled]="equipeEdit().length >= TEAM_MAX_MEMBERS"
+              class="h-10 px-4 rounded-full text-sm font-semibold border border-border hover:bg-muted cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
+              data-testid="equipe-adicionar"
+            >
+              <app-icon name="person_add" [style]="{ fontSize: '17px' }" />Adicionar pessoa
+            </button>
+            <button
+              type="button"
+              (click)="salvarEquipe()"
+              [disabled]="!equipeMudou() || !equipeValida() || ocupado() === 'equipe'"
+              class="h-10 px-5 rounded-full text-sm font-semibold bg-mint text-primary-foreground hover:brightness-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              data-testid="equipe-salvar"
+            >
+              Salvar equipe
+            </button>
+          </div>
+        </section>
+
+        <!-- Abertura da empresa (reteste 22/11, T2) -->
+        <section
+          class="rounded-2xl border border-border p-4 space-y-3"
+          data-testid="secao-abertura"
+        >
+          <div>
+            <h4 class="text-[14px] font-bold">Abertura da empresa (Simples Nacional)</h4>
+            <p class="text-[13px] text-muted-foreground">
+              Nos 12 primeiros meses de atividade, o Simples calcula a alíquota pela média do que a
+              empresa faturou até ali (Resolução CGSN 140/2018, art. 22). Se o restaurante abriu
+              antes de usar o Mintly, informe o mês de abertura e o faturamento dos meses de antes,
+              para o imposto sair certo. Sem isso, o Mintly conta a partir da primeira venda
+              lançada.
+            </p>
+          </div>
+          <label class="block max-w-[220px]">
+            <span class="text-[12.5px] font-medium">Mês de abertura</span>
+            <input
+              type="month"
+              [max]="mesAtual"
+              [value]="aberturaInicio()"
+              (input)="aberturaInicio.set(valor($event))"
+              data-testid="abertura-inicio"
+              [class]="inputClass + ' mt-1'"
+            />
+          </label>
+          @if (aberturaLinhas().length > 0) {
+            <ul class="space-y-2">
+              @for (l of aberturaLista(); track $index; let i = $index) {
+                <!-- No celular: mês e remover na 1ª linha, o valor embaixo (inteiro); a partir de sm, uma linha só. -->
+                <li
+                  class="grid grid-cols-[minmax(0,1fr)_36px] sm:grid-cols-[170px_minmax(0,1fr)_36px] items-start gap-2"
+                >
+                  <div class="min-w-0">
+                    <input
+                      type="month"
+                      [max]="mesAtual"
+                      [value]="l.mes"
+                      (input)="setMesAntes(i, 'mes', valor($event))"
+                      [attr.aria-label]="'Mês ' + (i + 1) + ' do faturamento anterior'"
+                      [attr.data-testid]="'abertura-mes-' + i"
+                      [class]="inputClass + (l.mesOk ? '' : ' border-error')"
+                    />
+                  </div>
+                  <div class="min-w-0 order-3 col-span-2 sm:order-none sm:col-span-1">
+                    <input
+                      type="text"
+                      inputmode="numeric"
+                      placeholder="0,00"
+                      [value]="l.valor"
+                      (input)="setMesAntes(i, 'valor', valor($event))"
+                      [attr.aria-label]="'Faturamento de ' + l.mes"
+                      [attr.data-testid]="'abertura-valor-' + i"
+                      [class]="
+                        inputClass + ' text-right tabular-nums' + (l.valorOk ? '' : ' border-error')
+                      "
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    (click)="removerMesAntes(i)"
+                    class="h-10 w-9 rounded-lg grid place-items-center text-muted-foreground hover:bg-muted hover:text-error cursor-pointer"
+                    [attr.aria-label]="'Remover ' + l.mes"
+                  >
+                    <app-icon name="delete" [style]="{ fontSize: '18px' }" />
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+          @if (!aberturaValida()) {
+            <p class="text-[12.5px] text-error" role="alert">
+              Use meses até o atual, cada um uma vez só, com o faturamento em reais.
+            </p>
+          }
+          @if (erros().abertura; as e) {
+            <p class="text-[12.5px] text-error" role="alert">{{ e }}</p>
+          }
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              (click)="addMesAntes()"
+              [disabled]="aberturaLinhas().length >= REVENUE_BEFORE_MINTLY_MAX"
+              class="h-10 px-4 rounded-full text-sm font-semibold border border-border hover:bg-muted cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
+              data-testid="abertura-adicionar"
+            >
+              <app-icon name="add" [style]="{ fontSize: '17px' }" />Adicionar mês anterior ao Mintly
+            </button>
+            <button
+              type="button"
+              (click)="salvarAbertura()"
+              [disabled]="!aberturaMudou() || !aberturaValida() || ocupado() === 'abertura'"
+              class="h-10 px-5 rounded-full text-sm font-semibold bg-mint text-primary-foreground hover:brightness-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              data-testid="abertura-salvar"
+            >
+              Salvar abertura
+            </button>
+          </div>
+        </section>
+
+        <!-- Funcionários -->
+        <section
+          class="rounded-2xl border border-border p-4 space-y-3"
+          data-testid="secao-funcionarios"
+        >
+          <div>
+            <h4 class="text-[14px] font-bold">Funcionários</h4>
+            <p class="text-[13px] text-muted-foreground">
+              Cada funcionário entra no Mintly com o próprio e-mail e senha. Você convida, ele
+              recebe um link por e-mail e cria a senha. O perfil decide o que ele vê:
+              <b>Operação</b> lança vendas e despesas e altera só o que lançou no mês atual, sem as
+              despesas de mão de obra (salários, pró-labore, encargos e freelancers) e sem
+              categorias não operacionais; consulta cardápio, contas e categorias, não transfere
+              entre contas e não vê relatórios. <b>Gerente</b> vê e faz tudo, menos assinatura,
+              funcionários e os dados do restaurante (nome, equipe, abertura e exclusão), que são só
+              do dono.
+            </p>
+            <p class="text-[12.5px] font-medium mt-1.5" data-testid="vagas-funcionarios">
+              {{ ativos() }} de {{ limiteFuncionarios() }} vagas de funcionário usadas · plano
+              {{ nomePlano() }}
+            </p>
+          </div>
+
+          @if (membros().length === 0) {
+            <p class="text-[13px] text-muted-foreground" data-testid="sem-funcionarios">
+              Nenhum funcionário ainda.
+            </p>
+          } @else {
+            <ul class="divide-y divide-border rounded-xl border border-border">
+              @for (m of membros(); track m.id) {
+                <li class="p-3 space-y-2" [attr.data-testid]="'funcionario-' + m.id">
+                  <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    @if (m.foto) {
+                      <img
+                        [src]="m.foto"
+                        [alt]="'Foto de ' + m.nome"
+                        class="h-10 w-10 rounded-full object-cover shrink-0"
+                        [attr.data-testid]="'foto-membro-' + m.id"
+                      />
+                    } @else {
+                      <div
+                        class="h-10 w-10 rounded-full bg-ocean text-white grid place-items-center text-sm font-semibold shrink-0"
+                        [attr.data-testid]="'iniciais-membro-' + m.id"
+                      >
+                        {{ iniciaisDe(m.nome) }}
+                      </div>
+                    }
+                    <div class="min-w-0 flex-1">
+                      <div class="text-[13.5px] font-semibold truncate">{{ m.nome }}</div>
+                      <div class="text-[12.5px] text-muted-foreground truncate">{{ m.email }}</div>
+                      @if (m.status === 'invited' && m.conviteVenceEm) {
+                        <div
+                          class="text-[12px] text-muted-foreground"
+                          [attr.data-testid]="'convite-vence-' + m.id"
+                        >
+                          Link vale até {{ venceEm(m.conviteVenceEm) }}
+                        </div>
+                      }
+                    </div>
+                    <app-chip tone="ocean" [attr.data-testid]="'perfil-' + m.id">{{
+                      nomePerfil(m.perfil)
+                    }}</app-chip>
+                    <app-chip [tone]="tomStatus(m)" [attr.data-testid]="'status-' + m.id">{{
+                      rotuloStatus(m)
+                    }}</app-chip>
+                    <span
+                      class="inline-flex items-center"
+                      [title]="
+                        m.status === 'inactive' && limiteDeFuncionarios()
+                          ? 'Sem vaga no plano: inative outro funcionário antes.'
+                          : ''
+                      "
+                    >
+                      <app-toggle
+                        [checked]="m.status !== 'inactive'"
+                        [disabled]="
+                          ocupado() === 'membro' ||
+                          (m.status === 'inactive' && limiteDeFuncionarios())
+                        "
+                        [label]="(m.status !== 'inactive' ? 'Inativar ' : 'Reativar ') + m.nome"
+                        [testId]="'alternar-' + m.id"
+                        (changed)="alternarMembro(m)"
+                      />
+                    </span>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1">
+                    <button
+                      type="button"
+                      (click)="abrirEdicao(m)"
+                      [attr.aria-expanded]="membroEditId() === m.id"
+                      class="h-8 px-3 rounded-lg text-[12px] font-medium text-muted-foreground hover:bg-muted cursor-pointer"
+                      [attr.data-testid]="'editar-membro-' + m.id"
+                    >
+                      Editar
+                    </button>
+                    @if (m.status === 'invited') {
+                      <button
+                        type="button"
+                        (click)="reenviarConvite(m)"
+                        [disabled]="ocupado() === 'membro'"
+                        class="h-8 px-3 rounded-lg text-[12px] font-medium text-muted-foreground hover:bg-muted cursor-pointer disabled:opacity-50"
+                        [attr.data-testid]="'reenviar-convite-' + m.id"
+                      >
+                        Reenviar convite
+                      </button>
+                    }
+                    <button
+                      type="button"
+                      (click)="pedirExclusaoMembro(m)"
+                      [attr.aria-expanded]="membroExcluirId() === m.id"
+                      class="h-8 px-3 rounded-lg text-[12px] font-medium text-error hover:bg-error/10 cursor-pointer"
+                      [attr.data-testid]="'excluir-membro-' + m.id"
+                    >
+                      Excluir
+                    </button>
+                  </div>
+                  @if (membroEditId() === m.id) {
+                    <div
+                      class="rounded-xl bg-muted/50 p-3 space-y-3"
+                      [attr.data-testid]="'edicao-membro-' + m.id"
+                    >
+                      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <label class="block">
+                          <span class="text-[12px] font-medium block mb-1">Nome</span>
+                          <input
+                            type="text"
+                            maxlength="80"
+                            [value]="edicao().nome"
+                            (input)="setEdicao('nome', valor($event))"
+                            [class]="inputClass"
+                            [attr.data-testid]="'edicao-nome-' + m.id"
+                          />
+                        </label>
+                        <label class="block">
+                          <span class="text-[12px] font-medium block mb-1">E-mail</span>
+                          <input
+                            type="email"
+                            [value]="edicao().email"
+                            (input)="setEdicao('email', valor($event))"
+                            autocomplete="off"
+                            [class]="inputClass"
+                            [attr.data-testid]="'edicao-email-' + m.id"
+                          />
+                        </label>
+                        <label class="block">
+                          <span class="text-[12px] font-medium block mb-1">Perfil</span>
+                          <select
+                            (change)="setEdicao('perfil', valor($event))"
+                            [class]="inputClass + ' cursor-pointer'"
+                            [attr.data-testid]="'edicao-perfil-' + m.id"
+                          >
+                            @for (p of perfis; track p.valor) {
+                              <option [value]="p.valor" [selected]="edicao().perfil === p.valor">
+                                {{ p.nome }}
+                              </option>
+                            }
+                          </select>
+                        </label>
+                      </div>
+                      <p class="text-[12px] text-muted-foreground">
+                        @if (m.status === 'invited') {
+                          Trocar o e-mail manda o convite para o endereço novo.
+                        } @else {
+                          Trocar o e-mail encerra as sessões dele: ele entra de novo com o e-mail
+                          novo e a mesma senha.
+                        }
+                      </p>
+                      <div class="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          (click)="salvarEdicao(m)"
+                          [disabled]="!edicaoValida() || ocupado() === 'membro'"
+                          class="h-9 px-4 rounded-full text-[13px] font-semibold bg-mint text-primary-foreground cursor-pointer disabled:opacity-50"
+                          [attr.data-testid]="'salvar-membro-' + m.id"
+                        >
+                          Salvar
+                        </button>
+                        <button
+                          type="button"
+                          (click)="membroEditId.set(null)"
+                          class="h-9 px-4 rounded-full text-[13px] font-medium text-muted-foreground hover:bg-muted cursor-pointer"
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                    </div>
+                  }
+                  @if (membroExcluirId() === m.id) {
+                    <div
+                      class="rounded-xl border border-error/40 bg-error/5 p-3 space-y-2"
+                      role="alert"
+                      [attr.data-testid]="'confirmar-exclusao-membro-' + m.id"
+                    >
+                      <p class="text-[13px]">
+                        Excluir <b>{{ m.nome }}</b
+                        >? Ele perde o acesso na hora e sai da lista. Os lançamentos que ele fez
+                        continuam com o nome dele no histórico. Para só tirar o acesso por um tempo,
+                        use o botão de inativar.
+                      </p>
+                      <div class="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          (click)="excluirMembro(m)"
+                          [disabled]="ocupado() === 'membro'"
+                          class="h-9 px-4 rounded-full text-[13px] font-semibold bg-error text-white cursor-pointer disabled:opacity-50"
+                          [attr.data-testid]="'confirmar-excluir-' + m.id"
+                        >
+                          Excluir funcionário
+                        </button>
+                        <button
+                          type="button"
+                          (click)="membroExcluirId.set(null)"
+                          class="h-9 px-4 rounded-full text-[13px] font-medium text-muted-foreground hover:bg-muted cursor-pointer"
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                    </div>
+                  }
+                </li>
+              }
+            </ul>
+          }
+
+          @if (limiteDeFuncionarios()) {
+            <p class="text-[12.5px] text-muted-foreground" data-testid="limite-funcionarios">
+              Você usa as {{ limiteFuncionarios() }} vagas de funcionário do plano
+              {{ nomePlano() }}. Inative ou exclua alguém
+              @if (plano() === 'basic') {
+                ou mude para o plano Premium (até {{ limitePro }})
+              }
+              para convidar outro.
+            </p>
+          } @else {
+            <div class="rounded-xl bg-muted/50 p-3 space-y-3">
+              <div class="text-[13px] font-semibold">Convidar funcionário</div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <label class="block">
+                  <span class="text-[12px] font-medium block mb-1">Nome</span>
+                  <input
+                    type="text"
+                    maxlength="80"
+                    [value]="novoMembro().nome"
+                    (input)="setMembro('nome', valor($event))"
+                    [class]="inputClass"
+                    data-testid="membro-nome"
+                  />
+                </label>
+                <label class="block">
+                  <span class="text-[12px] font-medium block mb-1">E-mail</span>
+                  <input
+                    type="email"
+                    [value]="novoMembro().email"
+                    (input)="setMembro('email', valor($event))"
+                    autocomplete="off"
+                    [class]="inputClass"
+                    data-testid="membro-email"
+                  />
+                </label>
+                <label class="block">
+                  <span class="text-[12px] font-medium block mb-1">Perfil</span>
+                  <select
+                    (change)="setMembro('perfil', valor($event))"
+                    [class]="inputClass + ' cursor-pointer'"
+                    data-testid="membro-perfil"
+                  >
+                    @for (p of perfis; track p.valor) {
+                      <option [value]="p.valor" [selected]="novoMembro().perfil === p.valor">
+                        {{ p.nome }}
+                      </option>
+                    }
+                  </select>
+                </label>
+              </div>
+              <p class="text-[12px] text-muted-foreground" data-testid="membro-perfil-desc">
+                {{ novoMembro().perfil === 'operations' ? perfis[0].desc : perfis[1].desc }} Ele
+                recebe um link por e-mail para criar a senha (vale {{ diasConvite }} dias).
+              </p>
+              @if (erros().membro; as e) {
+                <p class="text-[12.5px] text-error" role="alert">{{ e }}</p>
+              }
+              <button
+                type="button"
+                (click)="adicionarMembro()"
+                [disabled]="!membroValido() || ocupado() === 'membro'"
+                class="h-10 px-5 rounded-full text-sm font-semibold bg-mint text-primary-foreground hover:brightness-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                data-testid="adicionar-membro"
+              >
+                Enviar convite
+              </button>
+            </div>
+          }
+          @if (limiteDeFuncionarios() && erros().membro; as e) {
+            <p class="text-[12.5px] text-error" role="alert">{{ e }}</p>
+          }
+        </section>
+
+        <!-- Exportar: todos os dados numa planilha (também é a cópia que fica com o dono antes de pedir a exclusão). -->
+        <section
+          class="rounded-2xl border border-border p-4 space-y-3"
+          data-testid="secao-exportar"
+        >
+          <div>
+            <h4 class="text-[14px] font-bold">Baixar todos os dados</h4>
+            <p class="text-[13px] text-muted-foreground">
+              Uma planilha do Excel com tudo o que está no Mintly: movimentações, pratos vendidos,
+              contas, categorias, cardápio, equipe e dados do restaurante, uma aba para cada. Dá
+              para abrir no Excel, no Google Planilhas ou mandar para o seu contador.
+            </p>
+          </div>
+          @if (erros().exportar; as e) {
+            <p class="text-[12.5px] text-error" role="alert">{{ e }}</p>
+          }
+          <button
+            type="button"
+            (click)="exportarDados()"
+            [disabled]="ocupado() === 'exportar'"
+            class="h-10 px-5 inline-flex items-center gap-2 rounded-full text-sm font-semibold border border-border hover:bg-muted cursor-pointer disabled:opacity-50 disabled:cursor-wait"
+            data-testid="exportar-dados"
+          >
+            <app-icon name="download" [style]="{ fontSize: '18px' }" />
+            {{ ocupado() === 'exportar' ? 'Preparando a planilha…' : 'Baixar planilha (.xlsx)' }}
+          </button>
+        </section>
+
+        <!-- Exclusão -->
+        <section
+          class="rounded-2xl border border-error/40 p-4 space-y-3"
+          data-testid="secao-exclusao"
+        >
+          <div>
+            <h4 class="text-[14px] font-bold text-error">Excluir o restaurante</h4>
+            <p class="text-[13px] text-muted-foreground">
+              Você pede a exclusão e ela é analisada: nada é apagado na hora, e dá para cancelar o
+              pedido enquanto não for concluído.
+            </p>
+          </div>
+
+          @if (exclusaoEm(); as quando) {
+            <div
+              class="rounded-xl bg-warning/10 border border-warning/30 p-3 text-[13px]"
+              data-testid="exclusao-pedida"
+            >
+              Pedido de exclusão feito em <strong>{{ dataPedido(quando) }}</strong
+              >. Nada foi apagado ainda.
+            </div>
+            @if (erros().exclusao; as e) {
+              <p class="text-[12.5px] text-error" role="alert">{{ e }}</p>
+            }
+            <button
+              type="button"
+              (click)="cancelarExclusao()"
+              [disabled]="ocupado() === 'exclusao'"
+              class="h-10 px-5 rounded-full text-sm font-semibold border border-border hover:bg-muted cursor-pointer disabled:opacity-50"
+              data-testid="cancelar-exclusao"
+            >
+              Cancelar o pedido
+            </button>
+          } @else if (!exclusaoAberta()) {
+            <button
+              type="button"
+              (click)="exclusaoAberta.set(true)"
+              class="h-10 px-5 rounded-full text-sm font-semibold border border-error/40 text-error hover:bg-error/10 cursor-pointer"
+              data-testid="abrir-exclusao"
+            >
+              Solicitar exclusão
+            </button>
+          } @else {
+            <label class="block">
+              <span class="text-[12px] font-medium block mb-1">Motivo (opcional)</span>
+              <input
+                type="text"
+                maxlength="500"
+                [value]="exclusaoMotivo()"
+                (input)="exclusaoMotivo.set(valor($event))"
+                [class]="inputClass"
+                data-testid="exclusao-motivo"
+              />
+            </label>
+            <label class="block">
+              <span class="text-[12px] font-medium block mb-1">Confirme com a sua senha</span>
+              <input
+                type="password"
+                [value]="exclusaoSenha()"
+                (input)="exclusaoSenha.set(valor($event))"
+                autocomplete="current-password"
+                [class]="inputClass + ' sm:max-w-[320px]'"
+                data-testid="exclusao-senha"
+              />
+            </label>
+            @if (erros().exclusao; as e) {
+              <p class="text-[12.5px] text-error" role="alert">{{ e }}</p>
+            }
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                (click)="pedirExclusao()"
+                [disabled]="exclusaoSenha() === '' || ocupado() === 'exclusao'"
+                class="h-10 px-5 rounded-full text-sm font-semibold bg-error text-white hover:brightness-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                data-testid="confirmar-exclusao"
+              >
+                Confirmar pedido de exclusão
+              </button>
+              <button
+                type="button"
+                (click)="exclusaoAberta.set(false)"
+                class="h-10 px-4 rounded-full text-sm font-medium text-muted-foreground hover:bg-muted cursor-pointer"
+              >
+                Cancelar
+              </button>
+            </div>
+          }
+        </section>
+      }
+    </div>
+  }
+</app-modal>

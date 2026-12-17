@@ -1,0 +1,553 @@
+<div class="space-y-6">
+  <!-- 1 — Mês -->
+  <div class="flex flex-wrap items-center gap-2">
+    <div
+      data-tour="periodo"
+      class="inline-flex flex-wrap items-center gap-1 p-1 rounded-full border border-border bg-card"
+    >
+      @for (m of monthOpts; track m.key) {
+        <button
+          type="button"
+          (click)="setMonth(m.key)"
+          [attr.aria-pressed]="monthSel() === m.key"
+          [class]="
+            'h-8 px-3.5 rounded-full text-[12.5px] font-semibold transition-colors duration-150 cursor-pointer ' +
+            (monthSel() === m.key
+              ? 'bg-mint-soft text-ocean'
+              : 'text-muted-foreground hover:bg-muted hover:text-foreground')
+          "
+        >
+          {{ m.label }}
+        </button>
+      }
+    </div>
+    @if (monthSel() === 'personalizado') {
+      <div
+        class="inline-flex items-center gap-1.5 h-9 px-2.5 rounded-lg border border-border bg-card"
+      >
+        <input
+          type="month"
+          [value]="customMonth()"
+          (change)="setCustomMonth($any($event.target).value)"
+          aria-label="Mês de referência"
+          class="bg-transparent outline-none text-[12.5px]"
+        />
+      </div>
+    }
+    @if (data(); as d) {
+      <div class="ml-auto flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
+        @if (mesParcial(); as parcial) {
+          <span
+            class="inline-flex items-center gap-1 rounded-full bg-warning/10 text-warning px-2.5 py-0.5 text-[11.5px] font-semibold"
+            data-testid="mes-parcial"
+            title="O mês ainda não acabou: os números e as variações contam só os dias que já passaram."
+            >{{ parcial }}</span
+          >
+        }
+        <span>Referência: {{ fmtMonthLong(d.referenceMonth) }}</span>
+      </div>
+    }
+  </div>
+
+  <!-- Problemas 23/11 (item 25): teto do MEI também na Visão geral, não só no sino. -->
+  @if (avisoTetoMei(); as t) {
+    <app-alert [variant]="t.passou ? 'error' : 'warning'" [title]="t.titulo">
+      <span data-testid="aviso-teto-mei">{{ t.texto }}</span>
+      <a routerLink="/resultado" class="ml-1 font-semibold underline">Ver resultado</a>
+    </app-alert>
+  }
+
+  <!-- P.8: Estou devendo? (vale para hoje, qualquer que seja o mês escolhido) -->
+  <app-estou-devendo />
+
+  @if (data(); as d) {
+    <!-- Primeiro: o que precisa de atenção (orienta o que resolver antes de olhar os números) -->
+    @if (d.insights.length > 0) {
+      <section id="o-que-fazer-primeiro" data-testid="o-que-fazer-primeiro" class="scroll-mt-4">
+        <app-section-header title="O que fazer primeiro" />
+        <div class="grid grid-cols-1 lg:grid-cols-2 auto-rows-fr gap-6">
+          @for (i of d.insights; track i.kind; let idx = $index) {
+            <app-insight-card
+              [severity]="insightSeverity(i)"
+              [title]="insightTitle(i, idx)"
+              [description]="insightDescription(i, idx)"
+              [ia]="insightIa(i, idx)"
+              [action]="insightAction(i)"
+              (actionClick)="insightGo(i)"
+            />
+          }
+        </div>
+      </section>
+    }
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- 2 — Score -->
+      <div class="lg:col-span-4" data-tour="saude">
+        <button
+          type="button"
+          (click)="scoreOpen.set(true)"
+          class="w-full h-full text-left rounded-2xl cursor-pointer"
+        >
+          <div
+            class="m3-card p-5 h-full flex flex-col items-center text-center transition-all duration-200 hover:m3-elev hover:border-mint/50"
+          >
+            <div
+              class="w-full flex items-center justify-center gap-1 text-[12px] font-medium text-muted-foreground"
+            >
+              <span>Saúde financeira</span>
+              <app-hint
+                text="Calculado a partir da sua margem de lucro, controle de custos (custo primário), fôlego de caixa e tendência de vendas."
+              />
+            </div>
+            <div class="relative w-[180px] h-[180px] mt-2">
+              <svg
+                viewBox="0 0 100 100"
+                class="w-full h-full -rotate-90"
+                role="img"
+                data-testid="saude-medidor"
+                [attr.aria-label]="
+                  d.health.score === null
+                    ? 'Saúde financeira: sem dados suficientes para a nota.'
+                    : 'Saúde financeira: nota ' + d.health.score + ' de 100. ' + scoreResumo()
+                "
+              >
+                <circle cx="50" cy="50" r="46" fill="none" stroke="var(--muted)" stroke-width="8" />
+                <circle
+                  cx="50"
+                  cy="50"
+                  r="46"
+                  fill="none"
+                  [attr.stroke]="scoreMeta().color"
+                  stroke-width="8"
+                  stroke-linecap="round"
+                  [attr.stroke-dasharray]="circumference"
+                  [attr.stroke-dashoffset]="scoreDashoffset()"
+                  style="transition: stroke-dashoffset 0.6s ease"
+                />
+              </svg>
+              <div class="absolute inset-0 grid place-items-center pointer-events-none">
+                <div>
+                  <div
+                    class="text-[44px] font-bold tracking-tight tabular-nums"
+                    [style.color]="scoreMeta().color"
+                  >
+                    {{ d.health.score ?? '—' }}
+                  </div>
+                  <div class="text-[11px] text-muted-foreground -mt-1">de 100</div>
+                </div>
+              </div>
+            </div>
+            <div
+              class="mx-auto mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-bold"
+              [style.color]="scoreMeta().color"
+              [style.background]="'color-mix(in oklab, ' + scoreMeta().color + ' 12%, transparent)'"
+            >
+              <app-icon name="monitor_heart" [style]="{ fontSize: '16px' }" />
+              {{ scoreMeta().label }}
+            </div>
+            @if (travaSaude(); as trava) {
+              <p
+                class="mt-3 inline-flex items-start gap-1.5 text-left text-[12.5px] font-semibold leading-snug text-warning max-w-[280px]"
+                data-testid="saude-trava"
+              >
+                <app-icon name="lock" [style]="{ fontSize: '16px' }" />
+                <span>{{ trava }}</span>
+              </p>
+            }
+            <p class="mt-3 text-[13px] leading-relaxed text-muted-foreground max-w-[280px]">
+              {{ scoreResumo() }}
+            </p>
+            @if (baseSaude(); as base) {
+              <p class="mt-1.5 text-[11.5px] text-muted-foreground" data-testid="saude-base">
+                {{ base }}
+              </p>
+            }
+            <!-- P.9: os pilares da nota à vista, e as dívidas -->
+            <ul class="mt-3 w-full max-w-[300px] space-y-1.5 text-left" data-testid="saude-pilares">
+              @for (p of d.health.pillars; track p.key) {
+                <li class="text-[11.5px]">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-muted-foreground">{{ pillarLabel[p.key] }}</span>
+                    <span class="font-semibold tabular-nums" [style.color]="pillarColor(p.score)">{{
+                      p.score === null ? '—' : p.score.toFixed(0)
+                    }}</span>
+                  </div>
+                  <div class="mt-0.5 h-1.5 rounded-full bg-muted overflow-hidden">
+                    <div
+                      class="h-full rounded-full"
+                      [style.width.%]="p.score ?? 0"
+                      [style.background]="pillarColor(p.score)"
+                    ></div>
+                  </div>
+                </li>
+              }
+              @if (!temPilarDividas()) {
+                <li
+                  class="text-[11.5px] flex items-center justify-between gap-2 pt-0.5"
+                  data-testid="saude-dividas"
+                >
+                  <span class="text-muted-foreground">Dívidas e vencidos</span>
+                  <span class="font-semibold" [style.color]="dividas().cor">{{
+                    dividas().texto
+                  }}</span>
+                </li>
+              }
+            </ul>
+            <div class="mt-3 inline-flex items-center gap-0.5 text-[13px] font-semibold text-ocean">
+              Ver como calculamos
+              <app-icon name="chevron_right" [style]="{ fontSize: '18px' }" />
+            </div>
+          </div>
+        </button>
+      </div>
+
+      <!-- 3 — KPIs -->
+      <div class="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-6">
+        <app-stat-card
+          label="Lucro do mês"
+          [value]="fmtBRL(d.cards.netProfit.amount)"
+          [delta]="
+            statDelta(d.cards.netProfit.delta, {
+              note: notaComparacao(),
+              base: {
+                current: d.cards.netProfit.amount,
+                previous: d.cards.netProfit.previousAmount,
+                lucro: true,
+              },
+            })
+          "
+          icon="savings"
+          status="neutral"
+          [spark]="netProfitSpark()"
+        >
+          <app-hint slot="hint" [text]="h.lucroMes" />
+        </app-stat-card>
+        <app-stat-card
+          label="Caixa hoje"
+          [value]="fmtBRL(d.cards.cashToday.amount)"
+          icon="account_balance_wallet"
+          status="neutral"
+          [spark]="cashSpark()"
+        >
+          <app-hint slot="hint" [text]="h.caixaHoje" />
+        </app-stat-card>
+        <app-stat-card
+          label="Projeção 30 dias"
+          [value]="fmtBRL(d.cards.projection.balance)"
+          [subtext]="
+            d.cards.projection.runwayDays !== null
+              ? 'fôlego de ~' + d.cards.projection.runwayDays + ' dias de caixa'
+              : ''
+          "
+          icon="timeline"
+          status="warning"
+        >
+          <app-hint slot="hint" [text]="h.projecao30" />
+          <app-chip slot="badge" tone="ocean">Estimativa</app-chip>
+        </app-stat-card>
+        <app-stat-card
+          label="CMV"
+          [value]="pctFmt((d.cards.cmv.pct ?? 0) * 100)"
+          [delta]="statDelta(d.cards.cmv.deltaPoints, { note: notaComparacao(), points: true })"
+          icon="restaurant"
+          status="warning"
+        >
+          <app-hint slot="hint" [text]="cmvHint" />
+          <app-bullet
+            slot="footer"
+            [value]="(d.cards.cmv.pct ?? 0) * 100"
+            [min]="d.cards.cmv.target.min * 100"
+            [max]="d.cards.cmv.target.max * 100"
+            [label]="
+              'Alvo ' +
+              Math.round(d.cards.cmv.target.min * 100) +
+              '–' +
+              Math.round(d.cards.cmv.target.max * 100) +
+              '%'
+            "
+          />
+        </app-stat-card>
+        <app-stat-card
+          label="Custo primário"
+          [value]="pctFmt((d.cards.primeCost.pct ?? 0) * 100)"
+          [delta]="
+            statDelta(d.cards.primeCost.deltaPoints, { note: notaComparacao(), points: true })
+          "
+          icon="stacked_bar_chart"
+          status="warning"
+        >
+          <app-hint slot="hint" [text]="primeCostHint" />
+          <app-bullet
+            slot="footer"
+            [value]="(d.cards.primeCost.pct ?? 0) * 100"
+            [min]="0"
+            [max]="d.cards.primeCost.targetMax * 100"
+            [label]="'Alvo ≤ ' + Math.round(d.cards.primeCost.targetMax * 100) + '%'"
+          />
+        </app-stat-card>
+        <app-stat-card
+          label="Receita do mês"
+          [value]="fmtBRL(d.cards.revenue.amount)"
+          [delta]="
+            statDelta(d.cards.revenue.delta, {
+              note: notaComparacao(),
+              base: { current: d.cards.revenue.amount, previous: d.cards.revenue.previousAmount },
+            })
+          "
+          icon="trending_up"
+          status="neutral"
+          [spark]="revenueSpark()"
+        >
+          <app-hint slot="hint" [text]="h.receitaBrutaMes" />
+        </app-stat-card>
+      </div>
+    </div>
+
+    <!-- 5 & 6 — Gráficos -->
+    <div class="grid grid-cols-1 gap-6">
+      <app-chart-card
+        data-tour="grafico-receita-custos"
+        [title]="
+          graficoPrincipal() === 'resultado'
+            ? 'Resultado mês a mês'
+            : 'Receita vs. Custos e despesas'
+        "
+        [description]="
+          graficoPrincipal() === 'resultado'
+            ? 'Lucro de cada mês, igual ao Resultado (receita − impostos − custos e despesas). Verde é lucro, vermelho é prejuízo. No seletor Ano, o mesmo mês do ano anterior aparece tracejado.'
+            : 'Últimos 6 meses e o fechamento do mês atual pelo ritmo de vendas e custos deste mês até hoje. As Previsões usam o histórico de vendas e o que entra nas contas, sem as taxas: por isso o número delas pode ser outro.'
+        "
+        [loading]="loading()"
+        [height]="340"
+        [empty]="semMovimento()"
+        emptyIcon="monitoring"
+        emptyTitle="Ainda não há lançamentos para mostrar"
+        emptyDescription="Registre uma venda ou uma despesa e este gráfico passa a mostrar a evolução da sua receita e dos seus custos."
+      >
+        <span slot="title-extra"
+          ><app-hint
+            [text]="graficoPrincipal() === 'resultado' ? h.resultadoMensal : h.receitaVsCustos"
+        /></span>
+        <app-button slot="empty-action" icon="point_of_sale" (clicked)="lancar('entrada')"
+          >Lançar venda</app-button
+        >
+        <app-button
+          slot="empty-action"
+          variant="tonal"
+          icon="receipt_long"
+          (clicked)="lancar('saida')"
+          >Lançar despesa</app-button
+        >
+        <div slot="action" class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex items-center gap-1 p-1 rounded-full border border-border bg-card">
+            @for (g of ['resultado', 'linhas']; track g) {
+              <button
+                type="button"
+                (click)="graficoPrincipal.set($any(g))"
+                [attr.aria-pressed]="graficoPrincipal() === g"
+                [attr.data-testid]="'grafico-' + g"
+                [class]="
+                  'h-7 px-3 rounded-full text-[12px] font-semibold transition-colors cursor-pointer ' +
+                  (graficoPrincipal() === g
+                    ? 'bg-mint-soft text-ocean'
+                    : 'text-muted-foreground hover:bg-muted')
+                "
+              >
+                {{ g === 'resultado' ? 'Resultado' : 'Receita e custos' }}
+              </button>
+            }
+          </div>
+          @if (graficoPrincipal() === 'linhas') {
+            <div
+              class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-muted-foreground"
+              data-testid="legenda-receita-custos"
+            >
+              <span class="inline-flex items-center gap-1.5"
+                ><span class="h-2.5 w-2.5 rounded-full" style="background: var(--ocean)"></span
+                >Receita</span
+              >
+              <span class="inline-flex items-center gap-1.5"
+                ><span class="h-2.5 w-2.5 rounded-full" style="background: var(--warning)"></span
+                >Custos e despesas</span
+              >
+              <span class="inline-flex items-center gap-1.5"
+                ><span class="w-4 border-t-2 border-dashed border-muted-foreground"></span>Projeção
+                do mês atual (ritmo do mês)</span
+              >
+            </div>
+          }
+        </div>
+        @if (graficoPrincipal() === 'resultado') {
+          <!-- Sobra do relatório: Dia/Semana/Mês/Ano como no Resultado; "Ano" traz o ano anterior tracejado. -->
+          <app-serie-periodo metrica="resultado">
+            <app-bar-chart
+              [data]="resultadoMensal()"
+              categoryKey="mes"
+              [series]="resultadoSeries"
+              orientation="columns"
+              [valueFormatter]="abrev"
+              [colorFor]="resultadoCor"
+            />
+          </app-serie-periodo>
+        } @else {
+          <app-area-chart
+            [data]="mainData()"
+            categoryKey="month"
+            [series]="mainSeries"
+            [valueFormatter]="abrev"
+            [zeroBaseline]="true"
+          />
+        }
+      </app-chart-card>
+
+      <!-- Reunião 07/12: na Visão geral a cascata fica recolhida atrás de um botão (no Resultado, aberta). -->
+      @if (!cascataAberta()) {
+        <div
+          class="m3-card rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3"
+          data-testid="cascata-recolhida"
+        >
+          <div>
+            <h3 class="text-[15px] font-bold tracking-tight">Como seu lucro se forma</h3>
+            <p class="text-[12.5px] text-muted-foreground mt-0.5">
+              Do que entrou até o que sobrou, passo a passo.
+            </p>
+          </div>
+          <app-button
+            variant="tonal"
+            icon="expand_more"
+            data-testid="abrir-cascata"
+            (clicked)="cascataAberta.set(true)"
+            >Ver passo a passo</app-button
+          >
+        </div>
+      } @else {
+        <app-chart-card
+          title="Como seu lucro se forma"
+          [loading]="loading()"
+          [height]="340"
+          [empty]="semMovimento()"
+          emptyIcon="waterfall_chart"
+          emptyTitle="Seu lucro vai aparecer aqui"
+          emptyDescription="Com vendas e despesas registradas, mostramos do que entrou até o que sobrou, passo a passo."
+        >
+          <span slot="title-extra"><app-hint [text]="h.cascataResultado" /></span>
+          <app-button slot="empty-action" icon="point_of_sale" (clicked)="lancar('entrada')"
+            >Lançar venda</app-button
+          >
+          <app-button
+            slot="empty-action"
+            variant="tonal"
+            icon="receipt_long"
+            (clicked)="lancar('saida')"
+            >Lançar despesa</app-button
+          >
+          <app-button
+            slot="action"
+            variant="text"
+            icon="expand_less"
+            data-testid="fechar-cascata"
+            (clicked)="cascataAberta.set(false)"
+            >Recolher</app-button
+          >
+          <app-profit-bridge [data]="waterfall()" />
+        </app-chart-card>
+      }
+    </div>
+
+    <!-- 7 — Ações rápidas -->
+    <div class="flex flex-wrap items-center gap-3" data-tour="acoes">
+      <app-button icon="point_of_sale" (clicked)="lancar('entrada')">Lançar venda</app-button>
+      <app-button variant="tonal" icon="receipt_long" (clicked)="lancar('saida')"
+        >Lançar despesa</app-button
+      >
+      <app-button variant="outlined" icon="description" (clicked)="goTo('/resultado')"
+        >Ver relatório do mês</app-button
+      >
+    </div>
+
+    <app-modal
+      [open]="scoreOpen()"
+      (closed)="scoreOpen.set(false)"
+      title="Como calculamos sua saúde"
+      [subtitle]="
+        'Nota ' +
+        (d.health.score ?? '—') +
+        '/100 — média ponderada de ' +
+        d.health.pillars.length +
+        ' pilares.'
+      "
+    >
+      <div class="space-y-5">
+        @if (travaSaude(); as trava) {
+          <div
+            class="rounded-xl border border-warning/40 bg-warning/10 p-3 text-[12.5px] leading-relaxed"
+            data-testid="saude-trava-modal"
+          >
+            <strong>{{ trava }}</strong>
+            A média dos pilares daria mais, mas com esse problema a nota não passa desse teto.
+          </div>
+        }
+        @for (p of d.health.pillars; track p.key) {
+          <div>
+            <div class="flex items-center justify-between text-[13px]">
+              <span class="font-semibold">{{ pillarLabel[p.key] }}</span>
+              <span class="tabular-nums font-bold" [style.color]="pillarColor(p.score)">{{
+                p.score === null ? '—' : p.score.toFixed(0)
+              }}</span>
+            </div>
+            <div class="mt-2 h-2 rounded-full bg-muted overflow-hidden">
+              <div
+                class="h-full rounded-full"
+                [style.width.%]="p.score ?? 0"
+                [style.background]="pillarColor(p.score)"
+              ></div>
+            </div>
+            <div
+              class="mt-1.5 flex items-center justify-between text-[11.5px] text-muted-foreground"
+            >
+              <span>{{
+                pillarDetail(p.key, p.value, d.health.basisMonth === d.referenceMonth)
+              }}</span>
+              <span>peso {{ Math.round(p.weight * 100) }}%</span>
+            </div>
+          </div>
+        }
+      </div>
+    </app-modal>
+  } @else if (loading()) {
+    <!-- Primeira carga (pode levar alguns segundos): o formato da tela no lugar do vazio. -->
+    <div
+      class="space-y-6"
+      aria-busy="true"
+      aria-label="Carregando a visão geral"
+      data-testid="visao-geral-carregando"
+    >
+      <div class="space-y-3">
+        <div class="h-5 w-48 rounded-md bg-muted animate-pulse"></div>
+        <div class="grid gap-3 md:grid-cols-2">
+          @for (i of [1, 2]; track i) {
+            <div class="m3-card p-4 space-y-3">
+              <div class="h-4 w-24 rounded bg-muted animate-pulse"></div>
+              <div class="h-4 w-3/4 rounded bg-muted animate-pulse"></div>
+              <div class="h-3 w-full rounded bg-muted animate-pulse"></div>
+              <div class="h-8 w-32 rounded-full bg-muted animate-pulse"></div>
+            </div>
+          }
+        </div>
+      </div>
+      <div class="grid gap-3 grid-cols-2 xl:grid-cols-4">
+        @for (i of [1, 2, 3, 4]; track i) {
+          <div class="m3-card p-4 space-y-3">
+            <div class="h-3 w-20 rounded bg-muted animate-pulse"></div>
+            <div class="h-7 w-28 rounded bg-muted animate-pulse"></div>
+            <div class="h-8 w-full rounded bg-muted animate-pulse"></div>
+          </div>
+        }
+      </div>
+      <div class="m3-card p-4 space-y-3">
+        <div class="h-4 w-56 rounded bg-muted animate-pulse"></div>
+        <div class="h-[260px] w-full rounded-xl bg-muted animate-pulse"></div>
+      </div>
+    </div>
+  }
+</div>

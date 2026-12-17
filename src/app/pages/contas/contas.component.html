@@ -1,0 +1,1077 @@
+<div class="space-y-6">
+  <!-- Header -->
+  <!-- Problemas 23/11 (item 11): no celular os botões vão para baixo do título e quebram linha (antes "Nova conta" saía da tela). -->
+  <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 sm:gap-4">
+    <div class="min-w-0">
+      <h2 class="text-2xl font-bold tracking-tight">Contas financeiras</h2>
+      <p class="text-muted-foreground text-sm mt-1">
+        Gerencie suas contas bancárias, caixas e carteiras digitais.
+      </p>
+    </div>
+    <div class="flex flex-wrap items-center sm:justify-end gap-2">
+      <!-- Problemas 23/11: o perfil Operação não transfere (a API recusa). -->
+      @if (podeEditar() && contasAtivas().length >= 2) {
+        <button
+          type="button"
+          (click)="openTransfer()"
+          data-testid="abrir-transferencia"
+          class="flex items-center gap-2 h-10 px-4 rounded-xl border border-border bg-card text-sm font-medium hover:bg-muted transition cursor-pointer"
+        >
+          <app-icon name="swap_horiz" [style]="{ fontSize: '20px' }" />
+          <span>Transferir entre contas</span>
+        </button>
+      }
+      @if (podeEditar()) {
+        <button
+          data-tour="nova-conta"
+          (click)="openCreate()"
+          class="flex items-center gap-2 h-10 px-4 rounded-xl bg-mint text-primary-foreground text-sm font-medium hover:brightness-95 transition cursor-pointer shrink-0"
+        >
+          <app-icon name="add" [style]="{ fontSize: '20px' }" />
+          <span>Nova conta</span>
+        </button>
+      }
+    </div>
+  </div>
+
+  @if (!podeEditar()) {
+    <p
+      class="rounded-xl border border-border bg-muted/60 px-4 py-3 text-[13px] text-muted-foreground"
+      data-testid="somente-leitura"
+    >
+      Seu perfil (Operação) só consulta as contas. Para mudar, fale com o dono ou o gerente.
+    </p>
+  }
+
+  <!-- Summary -->
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4" data-tour="resumo">
+    <div class="m3-card p-5 flex flex-col gap-1">
+      <span class="text-[12px] text-muted-foreground font-medium uppercase tracking-wide"
+        >Saldo total</span
+      >
+      <span class="text-2xl font-bold text-foreground">{{ fmtBRL(total()) }}</span>
+      <span class="text-[12px] text-muted-foreground">{{ activeCount() }} conta(s) ativa(s)</span>
+    </div>
+    <div class="m3-card p-5 flex flex-col gap-1">
+      <span class="text-[12px] text-muted-foreground font-medium uppercase tracking-wide"
+        >Saldo previsto</span
+      >
+      <span class="text-2xl font-bold text-foreground">{{ fmtBRL(totalPredicted()) }}</span>
+      <span class="text-[12px] text-muted-foreground"
+        >Saldo total + o que ainda vai entrar ou sair (pendentes)</span
+      >
+    </div>
+    <div class="m3-card p-5 flex flex-col gap-1">
+      <span class="text-[12px] text-muted-foreground font-medium uppercase tracking-wide"
+        >Total de contas</span
+      >
+      <span class="text-2xl font-bold text-foreground">{{ accounts().length }}</span>
+      <span class="text-[12px] text-muted-foreground"
+        >{{ accounts().length - activeCount() }} inativa(s)</span
+      >
+    </div>
+  </div>
+
+  <!-- Filter bar -->
+  <app-filter-bar
+    data-tour="filtros"
+    placeholder="Buscar conta…"
+    [query]="query()"
+    (queryChange)="query.set($event)"
+    [activeCount]="activeFilters()"
+    (clearAll)="clearFilters()"
+  >
+    <app-filter-select
+      label="Tipo"
+      [value]="typeFilter()"
+      [options]="typeOpts"
+      (valueChange)="typeFilter.set($any($event))"
+    />
+    <app-filter-select
+      label="Status"
+      [value]="statusFilter()"
+      [options]="statusOpts"
+      (valueChange)="statusFilter.set($any($event))"
+    />
+  </app-filter-bar>
+
+  <!-- Account cards grid -->
+  @if (accounts().length === 0 && loading()) {
+    <div class="m3-card p-4 space-y-3" aria-busy="true" data-testid="lista-carregando">
+      <span class="sr-only">Carregando…</span>
+      <div class="animate-pulse rounded-xl bg-muted h-10 w-full"></div>
+      <div class="animate-pulse rounded-xl bg-muted h-10 w-full"></div>
+      <div class="animate-pulse rounded-xl bg-muted h-10 w-full"></div>
+      <div class="animate-pulse rounded-xl bg-muted h-10 w-full"></div>
+      <div class="animate-pulse rounded-xl bg-muted h-10 w-full"></div>
+    </div>
+  } @else if (accounts().length === 0) {
+    <div class="m3-card">
+      <app-empty-state
+        icon="account_balance"
+        title="Você ainda não tem contas"
+        description="Comece adicionando o banco, caixa físico ou plataforma onde o dinheiro do seu negócio entra. Isso permite acompanhar saldos reais e organizar suas movimentações."
+        [hasAction]="podeEditar()"
+      >
+        <button
+          (click)="openCreate()"
+          class="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-mint text-primary-foreground text-sm font-medium hover:brightness-95 transition cursor-pointer"
+        >
+          <app-icon name="add" [style]="{ fontSize: '20px' }" /><span
+            >Adicionar primeira conta</span
+          >
+        </button>
+      </app-empty-state>
+    </div>
+  } @else if (sorted().length === 0) {
+    <app-empty-state
+      icon="search_off"
+      title="Nenhuma conta encontrada"
+      description="Ajuste os filtros ou tente outro termo de busca."
+    />
+  } @else {
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" data-tour="cartoes">
+      @for (a of sorted(); track a.id) {
+        <div
+          [class]="'m3-card p-5 flex flex-col gap-4 relative ' + (!a.active ? 'opacity-60' : '')"
+        >
+          <!-- Card header -->
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div
+                [class]="
+                  'h-11 w-11 rounded-2xl grid place-items-center shrink-0 ' + typeMeta[a.type].bg
+                "
+              >
+                <app-icon
+                  [name]="typeMeta[a.type].icon"
+                  [style]="{ fontSize: '22px' }"
+                  [className]="typeMeta[a.type].color"
+                />
+              </div>
+              <div>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="font-semibold text-sm leading-tight">{{ a.name }}</span>
+                  @if (a.isDefault) {
+                    <app-chip tone="mint" icon="star" label="Padrão" />
+                  }
+                </div>
+                <span class="text-[12px] text-muted-foreground">{{ typeMeta[a.type].label }}</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              @if (a.active && podeEditar()) {
+                <button
+                  type="button"
+                  (click)="openOpening(a)"
+                  class="h-8 w-8 rounded-xl grid place-items-center text-muted-foreground hover:bg-muted transition cursor-pointer"
+                  title="Saldo inicial"
+                  [attr.aria-label]="'Saldo inicial de ' + a.name"
+                >
+                  <app-icon name="savings" [style]="{ fontSize: '17px' }" />
+                </button>
+              }
+              @if (podeEditar()) {
+                <button
+                  (click)="openEdit(a)"
+                  class="h-8 w-8 rounded-xl grid place-items-center text-muted-foreground hover:bg-muted transition cursor-pointer"
+                  title="Editar"
+                >
+                  <app-icon name="edit" [style]="{ fontSize: '17px' }" />
+                </button>
+              }
+              <button
+                (click)="details.set(getDetails(a))"
+                class="h-8 w-8 rounded-xl grid place-items-center text-muted-foreground hover:bg-muted transition cursor-pointer"
+                title="Detalhes"
+              >
+                <app-icon name="info" [style]="{ fontSize: '17px' }" />
+              </button>
+            </div>
+          </div>
+
+          <!-- Balances -->
+          <div class="grid grid-cols-2 gap-3">
+            <div class="p-3 rounded-xl bg-muted/60 flex flex-col gap-0.5">
+              <span class="text-[11px] text-muted-foreground uppercase tracking-wide"
+                >Saldo atual</span
+              >
+              <span class="text-base font-bold">{{ fmtBRL(a.balance) }}</span>
+            </div>
+            <div class="p-3 rounded-xl bg-muted/60 flex flex-col gap-0.5">
+              <span class="text-[11px] text-muted-foreground uppercase tracking-wide"
+                >Saldo previsto</span
+              >
+              <span class="text-base font-bold" data-testid="saldo-previsto">{{
+                fmtBRL(previsto(a))
+              }}</span>
+              @if (a.predictedBalance !== 0) {
+                <span class="text-[11px] text-muted-foreground tabular-nums"
+                  >pendências {{ a.predictedBalance > 0 ? '+' : ''
+                  }}{{ fmtBRL(a.predictedBalance) }}</span
+                >
+              }
+            </div>
+          </div>
+          @if (negativa(a)) {
+            <p
+              class="rounded-xl border border-error/30 bg-error/10 px-3 py-2 text-[12px] text-error"
+              data-testid="conta-negativa"
+            >
+              Saldo negativo: uma conta de banco ou caixa não fica abaixo de zero. Falta lançar
+              alguma entrada (por exemplo, o repasse da maquininha ou do app caindo aqui) ou há
+              saída lançada em dobro.
+            </p>
+          }
+
+          <!-- Platform fields -->
+          @if (
+            a.type === 'Financial Platform' &&
+            (a.taxPct !== undefined ||
+              a.settlementDays !== undefined ||
+              a.settlementRule !== undefined)
+          ) {
+            <div class="flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-muted-foreground">
+              <span class="flex items-center gap-1" data-testid="tipo-plataforma-card"
+                ><app-icon
+                  [name]="
+                    a.platformKind === PlatformKind.CardMachine ? 'credit_card' : 'delivery_dining'
+                  "
+                  [style]="{ fontSize: '14px' }"
+                />{{ platformLabel(a) }}</span
+              >
+              @if (a.taxPct !== undefined) {
+                <span class="flex items-center gap-1"
+                  ><app-icon name="percent" [style]="{ fontSize: '14px' }" />{{ pctBR(a.taxPct) }}%
+                  de taxa</span
+                >
+              }
+              @if (a.settlementRule !== undefined || a.settlementDays !== undefined) {
+                <span class="flex items-center gap-1"
+                  ><app-icon name="schedule" [style]="{ fontSize: '14px' }" />{{
+                    repasseLabel(a)
+                  }}</span
+                >
+              }
+              @if (feeByMethodLabel(a)) {
+                <span class="basis-full" data-testid="taxa-por-forma-card">{{
+                  feeByMethodLabel(a)
+                }}</span>
+              }
+            </div>
+          }
+
+          <!-- Toggle -->
+          <div class="flex items-center justify-between pt-1 border-t border-border">
+            <span class="text-[12px]" [class]="a.active ? 'text-success' : 'text-muted-foreground'">
+              {{ a.active ? 'Conta ativa' : 'Conta inativa' }}
+            </span>
+            <div [title]="toggleReason(a)">
+              <app-toggle
+                [checked]="a.active"
+                [disabled]="toggleDisabled(a) || !podeEditar()"
+                [label]="(a.active ? 'Inativar ' : 'Reativar ') + a.name"
+                (changed)="handleToggle(a, $event)"
+              />
+            </div>
+          </div>
+          <!-- Sugestão da testadora (23/11): o motivo do interruptor cinza escrito no cartão (o title não aparece no celular). -->
+          @if (podeEditar() && toggleDisabled(a)) {
+            <p
+              class="text-[11.5px] text-muted-foreground leading-snug"
+              data-testid="motivo-inativar"
+            >
+              {{ toggleReason(a) }}
+            </p>
+          }
+        </div>
+      }
+    </div>
+  }
+</div>
+
+<!-- ─── Account Modal (create / edit) ─── -->
+@if (creating() || editing()) {
+  <app-modal
+    [title]="editing() ? 'Editar conta' : 'Nova conta financeira'"
+    [subtitle]="
+      editing() ? 'Atualize os dados da conta.' : 'Onde o dinheiro da sua conta entra ou sai.'
+    "
+    size="lg"
+    (closed)="closeModal()"
+  >
+    <div class="space-y-5">
+      <!-- Name -->
+      <label class="block">
+        <span class="text-[13px] font-medium block mb-1.5">Nome da conta</span>
+        <input
+          [value]="form().name"
+          (input)="setFormName($any($event.target).value)"
+          type="text"
+          placeholder="Ex.: Itaú PJ — Principal"
+          [class]="
+            'w-full h-12 rounded-xl border bg-card px-3.5 text-sm outline-none focus:ring-2 focus:ring-mint/40 focus:border-mint transition placeholder:text-muted-foreground ' +
+            (nameError ? 'border-error' : 'border-border')
+          "
+        />
+        @if (nameError) {
+          <p class="text-error text-[12px] mt-1">{{ nameError }}</p>
+        } @else {
+          <p class="text-[12px] text-muted-foreground mt-1">
+            Como você quer chamar essa conta no seu dia a dia.
+          </p>
+        }
+      </label>
+
+      <!-- Type selector -->
+      @if (!editing()) {
+        <div>
+          <div class="text-[13px] font-medium mb-2">Tipo de conta</div>
+          <div class="grid grid-cols-2 gap-2">
+            @for (t of accTypes; track t) {
+              <button
+                type="button"
+                (click)="setFormType(t)"
+                [class]="
+                  'flex items-center gap-3 p-3 rounded-xl border text-left transition cursor-pointer ' +
+                  (form().type === t
+                    ? 'border-mint bg-mint-soft'
+                    : 'border-border bg-card hover:bg-muted')
+                "
+              >
+                <div
+                  [class]="'h-9 w-9 rounded-xl grid place-items-center shrink-0 ' + typeMeta[t].bg"
+                >
+                  <app-icon
+                    [name]="typeMeta[t].icon"
+                    [style]="{ fontSize: '18px' }"
+                    [className]="typeMeta[t].color"
+                  />
+                </div>
+                <span class="text-[13px] font-medium">{{ typeMeta[t].label }}</span>
+              </button>
+            }
+          </div>
+          <p class="text-[12px] text-muted-foreground mt-2">
+            O Mintly ajusta os campos conforme o tipo escolhido.
+          </p>
+        </div>
+      }
+
+      <!-- Platform fields -->
+      @if (isPlatform) {
+        <fieldset data-testid="tipo-plataforma">
+          <legend class="text-[13px] font-medium mb-1.5">Que plataforma é</legend>
+          <div class="grid grid-cols-2 gap-2">
+            @for (
+              k of [
+                {
+                  kind: PlatformKind.Marketplace,
+                  label: 'App de delivery',
+                  hint: 'iFood, Keeta, 99…',
+                  icon: 'delivery_dining',
+                },
+                {
+                  kind: PlatformKind.CardMachine,
+                  label: 'Maquininha',
+                  hint: 'Stone, PagSeguro, Cielo…',
+                  icon: 'credit_card',
+                },
+              ];
+              track k.kind
+            ) {
+              <button
+                type="button"
+                (click)="setFormPlatformKind(k.kind)"
+                [attr.aria-pressed]="form().platformKind === k.kind"
+                [attr.data-testid]="'tipo-' + k.kind"
+                class="flex items-center gap-2.5 p-3 rounded-xl border text-left cursor-pointer transition"
+                [class]="
+                  form().platformKind === k.kind
+                    ? 'border-mint bg-mint-soft/60'
+                    : 'border-border hover:bg-muted'
+                "
+              >
+                <app-icon [name]="k.icon" [style]="{ fontSize: '20px' }" />
+                <span class="flex flex-col">
+                  <span class="text-sm font-medium">{{ k.label }}</span>
+                  <span class="text-[11.5px] text-muted-foreground">{{ k.hint }}</span>
+                </span>
+              </button>
+            }
+          </div>
+          <p class="text-[12px] text-muted-foreground mt-1">
+            {{
+              form().platformKind === PlatformKind.CardMachine
+                ? 'Venda na maquininha conta como salão, e a taxa aparece como "Taxa da maquininha".'
+                : 'Venda no app conta como delivery, e a taxa aparece como comissão do app.'
+            }}
+          </p>
+        </fieldset>
+
+        <label class="block">
+          <span class="text-[13px] font-medium block mb-1.5">Taxa padrão (%)</span>
+          <input
+            [value]="form().taxPct"
+            (input)="setFormTaxPct($any($event.target).value)"
+            type="number"
+            min="0"
+            max="100"
+            step="0.01"
+            placeholder="Ex.: 12.5"
+            class="w-full h-12 rounded-xl border border-border bg-card px-3.5 text-sm outline-none focus:ring-2 focus:ring-mint/40 focus:border-mint transition placeholder:text-muted-foreground"
+          />
+          @if (taxError) {
+            <p class="text-[12px] text-error mt-1" role="alert" data-testid="erro-taxa">
+              {{ taxError }}
+            </p>
+          } @else {
+            <p class="text-[12px] text-muted-foreground mt-1">
+              Quanto a plataforma cobra por venda quando a forma de pagamento não tem taxa própria.
+            </p>
+          }
+        </label>
+
+        <fieldset data-testid="taxa-por-forma">
+          <legend class="text-[13px] font-medium mb-1.5">
+            Taxa por forma de pagamento
+            <span class="text-muted-foreground font-normal">(opcional)</span>
+          </legend>
+          <div class="grid grid-cols-2 gap-2">
+            @for (m of feeMethods; track m.key) {
+              <label class="block">
+                <span class="text-[12px] text-muted-foreground block mb-1">{{ m.label }} (%)</span>
+                <input
+                  [value]="form().feeByMethod[m.key]"
+                  (input)="setFormFeeByMethod(m.key, $any($event.target).value)"
+                  [attr.data-testid]="'taxa-' + m.key"
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  [placeholder]="form().taxPct || '0'"
+                  class="w-full h-10 rounded-xl border border-border bg-card px-3 text-sm outline-none focus:ring-2 focus:ring-mint/40 focus:border-mint transition placeholder:text-muted-foreground"
+                />
+              </label>
+            }
+          </div>
+          @if (feeByMethodError) {
+            <p class="text-[12px] text-error mt-1" role="alert" data-testid="erro-taxa-forma">
+              {{ feeByMethodError }}
+            </p>
+          } @else {
+            <p class="text-[12px] text-muted-foreground mt-1">
+              Ex.: na maquininha, débito 1,2% e crédito 3,1%. Em branco, vale a taxa padrão.
+            </p>
+          }
+        </fieldset>
+
+        <fieldset class="space-y-3" data-testid="repasse">
+          <legend class="text-[13px] font-medium mb-1.5">Quando a plataforma repassa</legend>
+          <div class="grid grid-cols-2 gap-2">
+            @for (k of settlementKinds; track k.kind) {
+              <button
+                type="button"
+                (click)="setSettlementKind(k.kind)"
+                [attr.aria-pressed]="form().settlement.kind === k.kind"
+                [class]="
+                  'h-11 rounded-xl border text-[13px] font-semibold transition cursor-pointer ' +
+                  (form().settlement.kind === k.kind
+                    ? 'border-mint bg-mint-soft text-ocean'
+                    : 'border-border bg-card text-muted-foreground hover:bg-muted')
+                "
+              >
+                {{ k.label }}
+              </button>
+            }
+          </div>
+
+          @switch (form().settlement.kind) {
+            @case ('weekly') {
+              <div>
+                <span class="text-[12px] text-muted-foreground block mb-1.5"
+                  >Em que dia da semana?</span
+                >
+                <div class="flex flex-wrap gap-1.5" role="group" aria-label="Dia da semana">
+                  @for (d of weekdays; track d.value) {
+                    <button
+                      type="button"
+                      (click)="setWeekday(d.value)"
+                      [attr.aria-pressed]="form().settlement.weekday === d.value"
+                      [attr.aria-label]="d.full"
+                      [class]="
+                        'h-10 min-w-[3.1rem] px-3 rounded-xl border text-[13px] font-semibold transition cursor-pointer ' +
+                        (form().settlement.weekday === d.value
+                          ? 'border-mint bg-mint text-primary-foreground'
+                          : 'border-border bg-card text-muted-foreground hover:bg-muted')
+                      "
+                    >
+                      {{ d.short }}
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+            @case ('biweekly') {
+              <div class="grid grid-cols-2 gap-3">
+                <label class="block">
+                  <span class="text-[12px] text-muted-foreground block mb-1">1º dia do mês</span>
+                  <input
+                    [value]="form().settlement.firstDay"
+                    (input)="setSettlementField('firstDay', $any($event.target).value)"
+                    type="number"
+                    min="1"
+                    max="31"
+                    step="1"
+                    placeholder="Ex.: 5"
+                    class="w-full h-12 rounded-xl border border-border bg-card px-3.5 text-sm outline-none focus:ring-2 focus:ring-mint/40 focus:border-mint transition placeholder:text-muted-foreground"
+                  />
+                </label>
+                <label class="block">
+                  <span class="text-[12px] text-muted-foreground block mb-1">2º dia do mês</span>
+                  <input
+                    [value]="form().settlement.secondDay"
+                    (input)="setSettlementField('secondDay', $any($event.target).value)"
+                    type="number"
+                    min="1"
+                    max="31"
+                    step="1"
+                    placeholder="Ex.: 20"
+                    class="w-full h-12 rounded-xl border border-border bg-card px-3.5 text-sm outline-none focus:ring-2 focus:ring-mint/40 focus:border-mint transition placeholder:text-muted-foreground"
+                  />
+                </label>
+              </div>
+            }
+            @case ('monthly') {
+              <label class="block">
+                <span class="text-[12px] text-muted-foreground block mb-1">Dia do mês</span>
+                <input
+                  [value]="form().settlement.monthDay"
+                  (input)="setSettlementField('monthDay', $any($event.target).value)"
+                  type="number"
+                  min="1"
+                  max="31"
+                  step="1"
+                  placeholder="Ex.: 10"
+                  class="w-full h-12 rounded-xl border border-border bg-card px-3.5 text-sm outline-none focus:ring-2 focus:ring-mint/40 focus:border-mint transition placeholder:text-muted-foreground"
+                />
+              </label>
+            }
+            @default {
+              <label class="block">
+                <span class="text-[12px] text-muted-foreground block mb-1"
+                  >Quantos dias depois da venda?</span
+                >
+                <input
+                  [value]="form().settlement.days"
+                  (input)="setSettlementField('days', $any($event.target).value)"
+                  type="number"
+                  min="0"
+                  max="365"
+                  step="1"
+                  placeholder="Ex.: 2"
+                  class="w-full h-12 rounded-xl border border-border bg-card px-3.5 text-sm outline-none focus:ring-2 focus:ring-mint/40 focus:border-mint transition placeholder:text-muted-foreground"
+                />
+              </label>
+            }
+          }
+
+          @if (settlementError) {
+            <p class="text-error text-[12px]" data-testid="repasse-erro">{{ settlementError }}</p>
+          } @else if (settlementPreview) {
+            <p class="text-[12px] text-muted-foreground" data-testid="repasse-exemplo">
+              {{ settlementPreview }}
+              @if (form().settlement.kind !== 'afterDays') {
+                Venda feita no próprio dia do repasse só cai no repasse seguinte.
+              }
+            </p>
+          }
+        </fieldset>
+      }
+
+      <!-- Toggles -->
+      <div class="space-y-3">
+        <div class="flex items-center justify-between py-3 border-t border-border">
+          <div>
+            <div class="text-[13px] font-medium">Conta padrão</div>
+            <div class="text-[12px] text-muted-foreground">
+              Pré-selecionada ao registrar entradas e saídas.
+            </div>
+          </div>
+          <app-toggle
+            [checked]="form().isDefault"
+            label="Conta padrão"
+            [disabled]="editing()?.isDefault ?? false"
+            (changed)="setFormDefault($event)"
+          />
+        </div>
+        <div class="flex items-center justify-between py-3 border-t border-border">
+          <div>
+            <div class="text-[13px] font-medium">Conta ativa</div>
+            @if (deactivateReason) {
+              <div class="text-[12px] text-error">{{ deactivateReason }}</div>
+            } @else {
+              <div class="text-[12px] text-muted-foreground">
+                Contas inativas aparecem no fundo da lista, com menos destaque.
+              </div>
+            }
+          </div>
+          <app-toggle
+            [checked]="form().active"
+            [disabled]="!!deactivateReason"
+            label="Conta ativa"
+            (changed)="setFormActive($event)"
+          />
+        </div>
+      </div>
+    </div>
+
+    <ng-container ngProjectAs="[slot=footer]">
+      <div class="flex justify-end gap-3">
+        <button
+          type="button"
+          (click)="closeModal()"
+          class="h-10 px-4 rounded-xl border border-border text-sm font-medium hover:bg-muted transition cursor-pointer"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          (click)="save()"
+          [disabled]="saveDisabled"
+          class="h-10 px-5 rounded-xl bg-mint text-primary-foreground text-sm font-semibold hover:brightness-95 disabled:opacity-50 transition cursor-pointer"
+        >
+          {{ editing() ? 'Salvar alterações' : 'Criar conta' }}
+        </button>
+      </div>
+    </ng-container>
+  </app-modal>
+}
+
+<!-- ─── Blocked modal (has balance) ─── -->
+@if (transferOpen()) {
+  <app-modal
+    title="Transferir entre contas"
+    subtitle="Ex.: o repasse que caiu no iFood e foi para o banco. Não é venda nem custo: o lucro não muda."
+    (closed)="transferOpen.set(false)"
+  >
+    <div class="space-y-4" data-testid="modal-transferencia">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <label class="block">
+          <span class="text-[12px] font-medium block mb-1">De (sai daqui)</span>
+          <select
+            [value]="transferForm().fromId"
+            (change)="setTransfer('fromId', inputText($event))"
+            class="h-10 w-full rounded-xl border border-border bg-card px-3 text-sm"
+            data-testid="transf-de"
+          >
+            @for (c of contasAtivas(); track c.id) {
+              <option [value]="c.id" [selected]="c.id === transferForm().fromId">
+                {{ c.name }} · {{ fmtBRL(c.balance) }}
+              </option>
+            }
+          </select>
+        </label>
+        <label class="block">
+          <span class="text-[12px] font-medium block mb-1">Para (entra aqui)</span>
+          <select
+            [value]="transferForm().toId"
+            (change)="setTransfer('toId', inputText($event))"
+            class="h-10 w-full rounded-xl border border-border bg-card px-3 text-sm"
+            data-testid="transf-para"
+          >
+            @for (c of contasAtivas(); track c.id) {
+              <option [value]="c.id" [selected]="c.id === transferForm().toId">
+                {{ c.name }} · {{ fmtBRL(c.balance) }}
+              </option>
+            }
+          </select>
+        </label>
+        <label class="block">
+          <span class="text-[12px] font-medium block mb-1">Valor (R$)</span>
+          <input
+            appMoneyInput
+            type="text"
+            inputmode="decimal"
+            placeholder="0,00"
+            [value]="transferForm().valor"
+            (input)="setTransfer('valor', inputText($event))"
+            class="h-10 w-full rounded-xl border border-border bg-card px-3 text-sm"
+            data-testid="transf-valor"
+          />
+        </label>
+        <label class="block">
+          <span class="text-[12px] font-medium block mb-1">Data</span>
+          <input
+            type="date"
+            [max]="hoje"
+            [value]="transferForm().data"
+            (change)="setTransfer('data', inputText($event))"
+            class="h-10 w-full rounded-xl border border-border bg-card px-3 text-sm"
+          />
+        </label>
+      </div>
+      <label class="block">
+        <span class="text-[12px] font-medium block mb-1">Observação (opcional)</span>
+        <input
+          type="text"
+          maxlength="500"
+          [value]="transferForm().descricao"
+          (input)="setTransfer('descricao', inputText($event))"
+          class="h-10 w-full rounded-xl border border-border bg-card px-3 text-sm"
+        />
+      </label>
+      @if (transferProblema(); as p) {
+        <p class="text-[12px] text-muted-foreground" data-testid="transf-problema">{{ p }}</p>
+      }
+    </div>
+    <ng-container ngProjectAs="[slot=footer]">
+      <div class="flex justify-end gap-2 w-full">
+        <button
+          type="button"
+          (click)="transferOpen.set(false)"
+          class="h-10 px-4 rounded-xl border border-border text-sm font-medium hover:bg-muted cursor-pointer"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          (click)="confirmTransfer()"
+          [disabled]="!!transferProblema() || transferSaving()"
+          data-testid="transf-confirmar"
+          class="h-10 px-4 rounded-xl bg-mint text-primary-foreground text-sm font-medium hover:brightness-95 disabled:opacity-50 cursor-pointer"
+        >
+          {{ transferSaving() ? 'Transferindo…' : 'Transferir' }}
+        </button>
+      </div>
+    </ng-container>
+  </app-modal>
+}
+
+@if (openingFor(); as conta) {
+  <app-modal
+    [title]="'Saldo inicial · ' + conta.name"
+    subtitle="Quanto havia na conta quando você começou a usar o Mintly. Não conta como venda."
+    (closed)="openingFor.set(null)"
+  >
+    <div class="space-y-4" data-testid="modal-saldo-inicial">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <label class="block">
+          <span class="text-[12px] font-medium block mb-1">Saldo inicial (R$)</span>
+          <input
+            appMoneyInput
+            type="text"
+            inputmode="decimal"
+            placeholder="0,00"
+            [value]="openingForm().valor"
+            (input)="setOpening('valor', inputText($event))"
+            class="h-10 w-full rounded-xl border border-border bg-card px-3 text-sm"
+            data-testid="saldo-inicial-valor"
+          />
+        </label>
+        <label class="block">
+          <span class="text-[12px] font-medium block mb-1">Em que dia</span>
+          <input
+            type="date"
+            [max]="hoje"
+            [value]="openingForm().data"
+            (change)="setOpening('data', inputText($event))"
+            class="h-10 w-full rounded-xl border border-border bg-card px-3 text-sm"
+          />
+        </label>
+      </div>
+      <p class="text-[12px] text-muted-foreground leading-relaxed">
+        Substitui o saldo inicial anterior desta conta, se houver (não duplica). Deixe 0,00 para
+        remover.
+      </p>
+    </div>
+    <ng-container ngProjectAs="[slot=footer]">
+      <div class="flex justify-end gap-2 w-full">
+        <button
+          type="button"
+          (click)="openingFor.set(null)"
+          class="h-10 px-4 rounded-xl border border-border text-sm font-medium hover:bg-muted cursor-pointer"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          (click)="confirmOpening()"
+          [disabled]="openingSaving() || !openingForm().data || openingForm().data > hoje"
+          data-testid="saldo-inicial-salvar"
+          class="h-10 px-4 rounded-xl bg-mint text-primary-foreground text-sm font-medium hover:brightness-95 disabled:opacity-50 cursor-pointer"
+        >
+          {{ openingSaving() ? 'Salvando…' : 'Salvar saldo inicial' }}
+        </button>
+      </div>
+    </ng-container>
+  </app-modal>
+}
+
+@if (blocked()) {
+  <app-modal
+    title="Não é possível desativar"
+    subtitle="Esta conta possui saldo vinculado."
+    (closed)="blocked.set(null)"
+  >
+    <div class="space-y-4">
+      <div class="p-4 rounded-2xl bg-warning/10 border border-warning/30 text-[13px] space-y-1">
+        <p><strong>Saldo atual:</strong> {{ fmtBRL(blocked()!.balance) }}</p>
+        <p><strong>Pendências:</strong> {{ fmtBRL(blocked()!.predictedBalance) }}</p>
+      </div>
+      <p class="text-[13px] text-muted-foreground">
+        Para desativar esta conta, zere os saldos primeiro transferindo ou estornando as
+        movimentações associadas.
+      </p>
+    </div>
+    <ng-container ngProjectAs="[slot=footer]">
+      <button
+        type="button"
+        (click)="blocked.set(null)"
+        class="h-10 px-5 rounded-xl bg-mint text-primary-foreground text-sm font-semibold hover:brightness-95 cursor-pointer"
+      >
+        Entendido
+      </button>
+    </ng-container>
+  </app-modal>
+}
+
+<!-- ─── Reassign default modal ─── -->
+@if (reassign()) {
+  <app-modal
+    title="Definir nova conta padrão"
+    subtitle="Antes de desativar, escolha qual conta será a nova padrão."
+    (closed)="reassign.set(null)"
+  >
+    <div class="space-y-3">
+      @for (c of reassignCandidates(); track c.id) {
+        <button
+          type="button"
+          (click)="selectedReassignId.set(c.id)"
+          [class]="
+            'w-full flex items-center gap-3 p-3 rounded-xl border text-left transition cursor-pointer ' +
+            (selectedReassignId() === c.id
+              ? 'border-mint bg-mint-soft'
+              : 'border-border hover:bg-muted')
+          "
+        >
+          <div
+            [class]="'h-9 w-9 rounded-xl grid place-items-center shrink-0 ' + typeMeta[c.type].bg"
+          >
+            <app-icon
+              [name]="typeMeta[c.type].icon"
+              [style]="{ fontSize: '18px' }"
+              [className]="typeMeta[c.type].color"
+            />
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="text-[13px] font-medium truncate">{{ c.name }}</div>
+            <div class="text-[12px] text-muted-foreground">
+              {{ typeMeta[c.type].label }} · {{ fmtBRL(c.balance) }}
+            </div>
+          </div>
+          @if (selectedReassignId() === c.id) {
+            <app-icon
+              name="check_circle"
+              [style]="{ fontSize: '20px' }"
+              className="text-mint shrink-0"
+            />
+          }
+        </button>
+      }
+    </div>
+    <ng-container ngProjectAs="[slot=footer]">
+      <div class="flex justify-end gap-3">
+        <button
+          type="button"
+          (click)="reassign.set(null)"
+          class="h-10 px-4 rounded-xl border border-border text-sm font-medium hover:bg-muted transition cursor-pointer"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          (click)="confirmReassign()"
+          [disabled]="!selectedReassignId()"
+          class="h-10 px-5 rounded-xl bg-mint text-primary-foreground text-sm font-semibold hover:brightness-95 disabled:opacity-50 cursor-pointer"
+        >
+          Confirmar
+        </button>
+      </div>
+    </ng-container>
+  </app-modal>
+}
+
+<!-- ─── Confirm default swap modal ─── -->
+@if (confirmDefault()) {
+  <app-modal
+    title="Trocar conta padrão?"
+    subtitle="A conta padrão é pré-selecionada ao registrar entradas e saídas."
+    (closed)="confirmDefault.set(null)"
+  >
+    <div class="space-y-4 text-[13px]">
+      <div class="flex items-start gap-2.5 p-3 rounded-xl bg-ocean-soft border border-ocean/20">
+        <app-icon
+          name="info"
+          [style]="{ fontSize: '18px' }"
+          className="text-ocean shrink-0 mt-0.5"
+        />
+        <p class="text-muted-foreground">
+          @if (confirmDefault()!.prev) {
+            Ao confirmar, <strong class="text-foreground">{{ confirmDefault()!.next.name }}</strong>
+            passará a ser a nova conta padrão e
+            <strong class="text-foreground">{{ confirmDefault()!.prev!.name }}</strong> perderá
+            automaticamente esse status.
+          } @else {
+            Ao confirmar, <strong class="text-foreground">{{ confirmDefault()!.next.name }}</strong>
+            passará a ser a conta padrão do sistema.
+          }
+        </p>
+      </div>
+
+      <div [class]="confirmDefault()!.prev ? 'grid grid-cols-2 gap-3' : ''">
+        @if (confirmDefault()!.prev; as prev) {
+          <div>
+            <div
+              class="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-1.5"
+            >
+              Perde o status
+            </div>
+            <div class="flex items-center gap-3 p-3 rounded-xl border border-border bg-card">
+              <div
+                [class]="
+                  'h-9 w-9 rounded-xl grid place-items-center shrink-0 ' + typeMeta[prev.type].bg
+                "
+              >
+                <app-icon
+                  [name]="typeMeta[prev.type].icon"
+                  [style]="{ fontSize: '18px' }"
+                  [className]="typeMeta[prev.type].color"
+                />
+              </div>
+              <div class="min-w-0">
+                <div class="text-[13px] font-medium truncate">{{ prev.name }}</div>
+                <div class="text-[12px] text-muted-foreground">{{ typeMeta[prev.type].label }}</div>
+              </div>
+            </div>
+          </div>
+        }
+        <div>
+          <div class="text-[11px] font-semibold uppercase tracking-wide text-mint mb-1.5">
+            Nova padrão
+          </div>
+          <div class="flex items-center gap-3 p-3 rounded-xl border border-mint bg-mint-soft">
+            <div
+              [class]="
+                'h-9 w-9 rounded-xl grid place-items-center shrink-0 ' +
+                typeMeta[confirmDefault()!.next.type].bg
+              "
+            >
+              <app-icon
+                [name]="typeMeta[confirmDefault()!.next.type].icon"
+                [style]="{ fontSize: '18px' }"
+                [className]="typeMeta[confirmDefault()!.next.type].color"
+              />
+            </div>
+            <div class="min-w-0">
+              <div class="text-[13px] font-medium truncate">{{ confirmDefault()!.next.name }}</div>
+              <div class="text-[12px] text-muted-foreground">
+                {{ typeMeta[confirmDefault()!.next.type].label }}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <ng-container ngProjectAs="[slot=footer]">
+      <div class="flex justify-end gap-3">
+        <button
+          type="button"
+          (click)="confirmDefault.set(null)"
+          class="h-10 px-4 rounded-xl border border-border text-sm font-medium hover:bg-muted transition cursor-pointer"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          (click)="applyDefault()"
+          class="h-10 px-5 rounded-xl bg-mint text-primary-foreground text-sm font-semibold hover:brightness-95 transition flex items-center gap-2 cursor-pointer"
+        >
+          <app-icon name="check" [style]="{ fontSize: '18px' }" />
+          <span>Confirmar troca</span>
+        </button>
+      </div>
+    </ng-container>
+  </app-modal>
+}
+
+<!-- ─── Details modal ─── -->
+@if (details()) {
+  <app-modal
+    title="Detalhes da conta"
+    [subtitle]="details()!.name"
+    size="lg"
+    (closed)="details.set(null)"
+  >
+    <div class="space-y-5">
+      <!-- Meta grid -->
+      <div class="grid grid-cols-2 gap-3 text-[13px]">
+        <div class="p-3 rounded-xl bg-muted/60">
+          <span class="text-muted-foreground block">Tipo</span>
+          <span class="font-medium">{{ typeMeta[details()!.type].label }}</span>
+        </div>
+        <div class="p-3 rounded-xl bg-muted/60">
+          <span class="text-muted-foreground block">Status</span>
+          <span
+            [class]="
+              'font-medium ' + (details()!.active ? 'text-success' : 'text-muted-foreground')
+            "
+            >{{ details()!.active ? 'Ativa' : 'Inativa' }}</span
+          >
+        </div>
+        <div class="p-3 rounded-xl bg-muted/60">
+          <span class="text-muted-foreground block">Criada em</span>
+          <span class="font-medium">{{ fmtDate(details()!.createdAt) }}</span>
+        </div>
+        <div class="p-3 rounded-xl bg-muted/60">
+          <span class="text-muted-foreground block">Atualizada em</span>
+          <span class="font-medium">{{ fmtDate(details()!.updatedAt) }}</span>
+        </div>
+        @if (details()!.type === 'Financial Platform') {
+          <div class="p-3 rounded-xl bg-muted/60">
+            <span class="text-muted-foreground block">Plataforma</span>
+            <span class="font-medium">{{ platformLabel(details()!) }}</span>
+          </div>
+          <div class="p-3 rounded-xl bg-muted/60">
+            <span class="text-muted-foreground block">Taxa</span>
+            <span class="font-medium">{{ pctBR(details()!.taxPct ?? 0) }}%</span>
+            @if (feeByMethodLabel(details()!)) {
+              <span class="block text-[12px] text-muted-foreground">{{
+                feeByMethodLabel(details()!)
+              }}</span>
+            }
+          </div>
+          <div class="p-3 rounded-xl bg-muted/60">
+            <span class="text-muted-foreground block">Repasse</span>
+            <span class="font-medium">{{ repasseLabel(details()!) }}</span>
+          </div>
+        }
+      </div>
+
+      <!-- Audit timeline -->
+      <div>
+        <div class="text-[13px] font-semibold mb-3">Histórico</div>
+        <app-audit-timeline [events]="details()!.history" />
+      </div>
+    </div>
+    <ng-container ngProjectAs="[slot=footer]">
+      <button
+        type="button"
+        (click)="details.set(null)"
+        class="h-10 px-5 rounded-xl bg-mint text-primary-foreground text-sm font-semibold hover:brightness-95 cursor-pointer"
+      >
+        Fechar
+      </button>
+    </ng-container>
+  </app-modal>
+}

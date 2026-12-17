@@ -1,0 +1,427 @@
+<div class="space-y-6">
+  <!-- 1 — Horizonte -->
+  <div class="space-y-2" data-tour="periodo">
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="text-[12.5px] text-muted-foreground"
+        >Horizonte de projeção — vale para toda a página</span
+      >
+      <div
+        class="inline-flex flex-wrap items-center gap-1 p-1 rounded-full border border-border bg-card"
+      >
+        @for (h of horizons; track h) {
+          <button
+            type="button"
+            (click)="setHorizon(h)"
+            [attr.aria-pressed]="!customAplicado() && horizon() === h"
+            [class]="
+              'h-8 px-3.5 rounded-full text-[12.5px] font-semibold transition-colors duration-150 cursor-pointer ' +
+              (!customAplicado() && horizon() === h
+                ? 'bg-mint-soft text-ocean'
+                : 'text-muted-foreground hover:bg-muted hover:text-foreground')
+            "
+          >
+            {{ h }} dias
+          </button>
+        }
+        <button
+          type="button"
+          (click)="toggleCustom()"
+          [attr.aria-pressed]="!!customAplicado()"
+          [attr.aria-expanded]="customOpen()"
+          [class]="
+            'h-8 px-3.5 rounded-full text-[12.5px] font-semibold transition-colors duration-150 cursor-pointer ' +
+            (customAplicado()
+              ? 'bg-mint-soft text-ocean'
+              : 'text-muted-foreground hover:bg-muted hover:text-foreground')
+          "
+        >
+          {{ customAplicado() ? 'Até ' + formatDia(customAplicado()!) : 'Personalizado' }}
+        </button>
+      </div>
+      @if (empresa()) {
+        <div class="ml-auto text-[12px] text-muted-foreground">{{ empresa() }}</div>
+      }
+    </div>
+
+    @if (customOpen()) {
+      <div class="rounded-xl border border-border bg-muted/30 p-3 space-y-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="text-[12.5px] text-muted-foreground" for="horizonte-data"
+            >Projetar até</label
+          >
+          <input
+            id="horizonte-data"
+            type="date"
+            [value]="customDate()"
+            [min]="minCustomDate"
+            [max]="maxCustomDate"
+            (change)="setCustomDate($any($event.target).value)"
+            class="h-8 px-2.5 rounded-md border border-border bg-card text-[13px] outline-none focus:border-mint focus:ring-2 focus:ring-mint/20"
+          />
+          <button
+            type="button"
+            (click)="aplicarCustom()"
+            class="h-8 px-3.5 rounded-full bg-mint-soft text-ocean text-[12.5px] font-semibold hover:opacity-90 transition cursor-pointer"
+          >
+            Aplicar
+          </button>
+        </div>
+        @if (customError()) {
+          <div class="flex items-start gap-1.5 text-[12.5px] text-error">
+            <app-icon name="error" [style]="{ fontSize: '16px' }" />
+            <span>{{ customError() }}</span>
+          </div>
+        }
+      </div>
+    }
+  </div>
+
+  @if (data(); as d) {
+    <!-- 2 — KPIs -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
+      <app-stat-card
+        label="Caixa hoje"
+        [value]="fmtBRL(d.cashToday)"
+        icon="account_balance_wallet"
+        status="neutral"
+        subtext="Somando todas as contas ativas"
+      >
+        <app-hint slot="hint" [text]="h.caixaHoje" />
+      </app-stat-card>
+      <app-stat-card
+        [label]="'A receber (' + label() + ')'"
+        [value]="fmtBRL(d.receivable)"
+        icon="south_west"
+        status="positive"
+        [spark]="sparkReceber()"
+      >
+        <app-hint slot="hint" [text]="h.aReceber" />
+      </app-stat-card>
+      <app-stat-card
+        [label]="'A pagar (' + label() + ')'"
+        [value]="fmtBRL(d.payable)"
+        icon="north_east"
+        status="warning"
+        [spark]="sparkPagar()"
+      >
+        <app-hint slot="hint" [text]="h.aPagar" />
+      </app-stat-card>
+      <app-stat-card
+        [label]="'Saldo previsto (' + label() + ')'"
+        [value]="fmtBRL(d.projectedBalance)"
+        icon="query_stats"
+        status="warning"
+        [subtext]="menorSaldoTexto()"
+      >
+        <app-hint slot="hint" [text]="h.saldoPrevisto" />
+        <app-chip slot="badge" tone="ocean" icon="insights">Estimativa</app-chip>
+      </app-stat-card>
+    </div>
+
+    <!-- 3 — Alerta -->
+    @if (alerta()) {
+      <app-insight-card
+        severity="atencao"
+        [title]="alertaTitulo()"
+        [description]="alertaTexto()"
+        action="Ver vencimentos"
+        (actionClick)="scrollToVencimentos()"
+      />
+    }
+
+    <!-- 4 — Projeção de caixa -->
+    <app-chart-card
+      data-tour="projecao"
+      title="Projeção de caixa"
+      description="Como seu saldo deve evoluir com as contas já lançadas."
+      [loading]="loading()"
+      [height]="340"
+    >
+      <div slot="action">
+        <app-hint
+          text="Caixa de hoje mais o que já está lançado (a receber e a pagar), dia a dia. Vendas e custos que ainda não foram lançados não entram: para isso, veja Previsões, que estima as vendas pelo seu histórico (o quadro Como prevemos diz qual período foi usado)."
+        />
+      </div>
+      <div class="h-full flex flex-col">
+        <div class="flex-1 min-h-0">
+          <app-area-chart
+            [data]="serie()"
+            categoryKey="rotulo"
+            [series]="areaSeries()"
+            [valueFormatter]="abrev"
+            [zeroLine]="true"
+            [todayLabel]="hojeRotulo()"
+            [dots]="dots()"
+          />
+        </div>
+        <app-chart-legend class="mt-2" [items]="legendaProjecao()" />
+      </div>
+    </app-chart-card>
+
+    <!-- 5 — Entradas vs Saídas -->
+    <app-chart-card
+      data-tour="entradas-saidas"
+      title="Entradas vs. Saídas"
+      [description]="
+        'Comparativo por período dentro dos próximos ' + label().replace('até ', '') + '.'
+      "
+      [loading]="loading()"
+      [height]="300"
+    >
+      <span slot="title-extra"><app-hint [text]="h.entradasSaidas" /></span>
+      <div class="h-full flex flex-col">
+        <div class="flex-1 min-h-0">
+          <app-serie-periodo
+            metrica="caixa"
+            nota="Já realizado: o que entrou e saiu nas contas. Em Mês, a projeção do horizonte."
+          >
+            <app-bar-chart
+              [data]="blocos()"
+              categoryKey="semana"
+              [series]="blocosSeries"
+              orientation="columns"
+              [valueFormatter]="abrev"
+            />
+          </app-serie-periodo>
+        </div>
+        <app-chart-legend class="mt-2" [items]="legendaBlocos" />
+        @if (saldosDosBlocos().length > 0) {
+          <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px]" data-testid="saldo-blocos">
+            <span class="text-muted-foreground">Saldo no fim:</span>
+            @for (s of saldosDosBlocos(); track $index) {
+              <span class="tabular-nums">
+                <span class="text-muted-foreground">{{ blocos()[$index]?.semana }}</span>
+                <span [class]="'font-semibold ml-1 ' + (s < caixaMinimo() ? 'text-error' : '')">{{
+                  abrev(s)
+                }}</span>
+              </span>
+            }
+          </div>
+        }
+      </div>
+    </app-chart-card>
+
+    <!-- 6 — Próximos vencimentos -->
+    <div id="fluxo-vencimentos" class="scroll-mt-24" data-tour="vencimentos">
+      <app-section-header
+        title="Próximos vencimentos"
+        [description]="'Tudo que entra e sai ' + horizonteTexto() + '.'"
+      >
+        <div slot="action" class="flex flex-wrap items-center gap-2">
+          <div
+            class="inline-flex items-center gap-1 p-1 rounded-full border border-border bg-card"
+            role="group"
+            aria-label="Ver vencimentos como"
+          >
+            @for (v of ['calendario', 'lista']; track v) {
+              <button
+                type="button"
+                (click)="visao.set($any(v))"
+                [attr.aria-pressed]="visao() === v"
+                [attr.data-testid]="'visao-' + v"
+                [class]="
+                  'h-8 px-3.5 rounded-full text-[12.5px] font-semibold transition-colors duration-150 cursor-pointer ' +
+                  (visao() === v
+                    ? 'bg-mint-soft text-ocean'
+                    : 'text-muted-foreground hover:bg-muted hover:text-foreground')
+                "
+              >
+                {{ v === 'calendario' ? 'Calendário' : 'Lista' }}
+              </button>
+            }
+          </div>
+          @if (visao() === 'lista') {
+            <div
+              class="inline-flex flex-wrap items-center gap-1 p-1 rounded-full border border-border bg-card"
+            >
+              @for (t of tabOpts; track t.key) {
+                <button
+                  type="button"
+                  (click)="setTab(t.key)"
+                  [attr.aria-pressed]="tab() === t.key"
+                  [class]="
+                    'h-8 px-3.5 rounded-full text-[12.5px] font-semibold transition-colors duration-150 cursor-pointer ' +
+                    (tab() === t.key
+                      ? 'bg-mint-soft text-ocean'
+                      : 'text-muted-foreground hover:bg-muted hover:text-foreground')
+                  "
+                >
+                  {{ t.label }}
+                </button>
+              }
+            </div>
+          }
+        </div>
+      </app-section-header>
+
+      @if (visao() === 'calendario') {
+        <div class="m3-card rounded-2xl p-4 overflow-x-auto" data-testid="calendario">
+          <div class="min-w-[560px]">
+            <div class="grid grid-cols-7 gap-1.5 mb-1.5">
+              @for (d of diasDaSemana; track d) {
+                <div class="text-[11.5px] font-semibold text-muted-foreground text-center">
+                  {{ d }}
+                </div>
+              }
+            </div>
+            @for (semana of calendario(); track $index) {
+              <div class="grid grid-cols-7 gap-1.5 mb-1.5">
+                @for (c of semana; track $index) {
+                  @if (c) {
+                    <div
+                      [class]="
+                        'rounded-xl border p-2 min-h-[74px] text-[11.5px] tabular-nums ' +
+                        (c.hoje ? 'border-mint ring-1 ring-mint' : 'border-border') +
+                        (c.saldo < caixaMinimo() ? ' bg-error/5' : '')
+                      "
+                      [attr.data-testid]="'dia-' + c.date"
+                      [title]="
+                        c.date +
+                        ': entra ' +
+                        fmtBRL(c.entradas) +
+                        ', sai ' +
+                        fmtBRL(c.saidas) +
+                        ', saldo ' +
+                        fmtBRL(c.saldo)
+                      "
+                    >
+                      <div class="font-semibold text-[12px]" [class.text-mint]="c.hoje">
+                        {{ c.dia }}
+                      </div>
+                      @if (c.entradas > 0) {
+                        <div class="text-success">+{{ abrev(c.entradas) }}</div>
+                      }
+                      @if (c.saidas > 0) {
+                        <div class="text-error">−{{ abrev(c.saidas) }}</div>
+                      }
+                      <div
+                        [class]="
+                          'mt-0.5 ' +
+                          (c.saldo < caixaMinimo()
+                            ? 'text-error font-semibold'
+                            : 'text-muted-foreground')
+                        "
+                      >
+                        {{ abrev(c.saldo) }}
+                      </div>
+                    </div>
+                  } @else {
+                    <div></div>
+                  }
+                }
+              </div>
+            }
+            <p class="mt-2 text-[11.5px] text-muted-foreground">
+              Em cada dia: o que entra (verde), o que sai (vermelho) e o saldo previsto no fim do
+              dia.
+              @if (caixaMinimo() > 0) {
+                Dias com saldo abaixo do caixa mínimo ({{ fmtBRL(caixaMinimo()) }}) ficam em
+                vermelho.
+              }
+            </p>
+          </div>
+        </div>
+      } @else if (grupos().length === 0) {
+        <div class="m3-card rounded-2xl">
+          <app-empty-state
+            [icon]="emptyState[tab()].icon"
+            [title]="emptyState[tab()].title"
+            [description]="emptyState[tab()].description"
+          />
+        </div>
+      } @else {
+        <div class="space-y-3">
+          @for (grupo of grupos(); track grupo[0]) {
+            <div
+              [class]="
+                'm3-card rounded-2xl p-4 md:p-5 transition-all duration-200 hover:m3-elev ' +
+                (isAtrasado(grupo[1])
+                  ? 'border-error/40 bg-error/5'
+                  : isCritico(grupo[1][0].offset)
+                    ? 'border-warning/50 bg-warning/8'
+                    : '')
+              "
+            >
+              <div class="flex items-center gap-2 mb-3 flex-wrap">
+                <app-icon
+                  [name]="isAtrasado(grupo[1]) ? 'error' : 'event'"
+                  [style]="{ fontSize: '18px' }"
+                  [className]="
+                    isAtrasado(grupo[1])
+                      ? 'text-error'
+                      : isCritico(grupo[1][0].offset)
+                        ? 'text-warning'
+                        : 'text-muted-foreground'
+                  "
+                />
+                <div class="text-[13px] font-semibold capitalize">
+                  {{ formatDiaLongo(grupo[0]) }}
+                </div>
+                @if (isAtrasado(grupo[1])) {
+                  <app-chip tone="error" icon="priority_high">Em atraso</app-chip>
+                } @else if (isCritico(grupo[1][0].offset)) {
+                  <app-chip tone="warning" icon="warning">Dia crítico</app-chip>
+                }
+              </div>
+
+              <div class="space-y-2">
+                @for (v of grupo[1]; track v.id) {
+                  <div
+                    class="flex flex-col md:flex-row md:items-center gap-2 md:gap-4 rounded-xl px-3 py-2.5 hover:bg-muted/60 transition-colors duration-150"
+                  >
+                    <span
+                      [class]="
+                        'h-9 w-9 shrink-0 rounded-xl grid place-items-center ' +
+                        (v.tipo === 'receber'
+                          ? 'bg-mint-soft text-success'
+                          : 'bg-error/10 text-error')
+                      "
+                    >
+                      <app-icon
+                        [name]="v.tipo === 'receber' ? 'arrow_downward' : 'arrow_upward'"
+                        [style]="{ fontSize: '18px' }"
+                      />
+                    </span>
+                    <div class="min-w-0 flex-1">
+                      <div class="text-[14px] font-semibold truncate">{{ v.descricao }}</div>
+                      <div class="mt-1 flex items-center gap-2 flex-wrap">
+                        <app-chip tone="neutral">{{ v.categoria }}</app-chip>
+                        <span
+                          [class]="
+                            'text-[12px] ' +
+                            (v.status === 'vencido'
+                              ? 'text-error font-semibold'
+                              : 'text-muted-foreground')
+                          "
+                        >
+                          {{
+                            v.status === 'vencido'
+                              ? 'venceu em ' + formatDia(v.dataVencimento)
+                              : 'vence em ' + formatDia(v.dataVencimento)
+                          }}
+                        </span>
+                      </div>
+                    </div>
+                    <app-chip
+                      [tone]="statusMeta[v.status].tone"
+                      [icon]="statusMeta[v.status].icon"
+                      >{{ statusMeta[v.status].label }}</app-chip
+                    >
+                    <div
+                      [class]="
+                        'text-[15px] font-bold tabular-nums md:w-[130px] md:text-right ' +
+                        (v.tipo === 'receber' ? 'text-success' : 'text-error')
+                      "
+                    >
+                      {{ v.tipo === 'receber' ? '+' : '−' }} {{ fmtBRL(v.valor) }}
+                    </div>
+                  </div>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  }
+</div>

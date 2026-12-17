@@ -1,0 +1,591 @@
+<div class="space-y-6">
+  @if (gruposPerfil().length > 1) {
+    <div class="flex flex-wrap items-center gap-2" data-testid="matriz-perfis">
+      <span class="text-[12.5px] font-semibold text-foreground/80 inline-flex items-center gap-1">
+        Comparar com
+        <app-hint
+          text="Bolo inteiro e fatia não se comparam: cada prato é avaliado só contra os do mesmo perfil de venda (Balcão, Dia a dia, Bebida, Encomenda). O perfil vem da categoria do prato (Cardápio → Perfil de venda das categorias)."
+        />
+      </span>
+      <div
+        class="inline-flex flex-wrap items-center gap-1 p-1 rounded-full border border-border bg-card"
+      >
+        @for (g of gruposPerfil(); track g.perfil) {
+          <button
+            type="button"
+            (click)="setPerfilMatriz(g.perfil)"
+            [attr.aria-pressed]="perfilMatriz() === g.perfil"
+            [attr.data-testid]="'matriz-perfil-' + g.perfil"
+            [class]="
+              'h-8 px-3 rounded-full text-[12px] font-semibold transition-colors cursor-pointer ' +
+              (perfilMatriz() === g.perfil
+                ? 'bg-mint-soft text-ocean'
+                : 'text-muted-foreground hover:bg-muted')
+            "
+          >
+            {{ g.label }} ({{ g.n }})
+          </button>
+        }
+      </div>
+    </div>
+  }
+  @if (temAnalise()) {
+    <div class="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
+      <!-- Listas por grupo -->
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-1 gap-4">
+        @for (k of ORDEM; track k) {
+          <div class="m3-card rounded-2xl p-5">
+            <div class="flex items-center gap-2">
+              <app-icon
+                [name]="QUADRANTES[k].icon"
+                [style]="{ fontSize: '18px', color: QUADRANTES[k].cor }"
+              />
+              <span class="text-[14px] font-bold tracking-tight">{{ QUADRANTES[k].label }}</span>
+              <app-hint [text]="QUADRANTES[k].explicacao" />
+              <app-chip [tone]="QUADRANTES[k].tone">{{
+                analise().grupos[k].length === 0
+                  ? 'Nenhum item'
+                  : analise().grupos[k].length === 1
+                    ? '1 item'
+                    : analise().grupos[k].length + ' itens'
+              }}</app-chip>
+            </div>
+            <p class="text-[12.5px] text-muted-foreground leading-relaxed mt-1.5">
+              {{ QUADRANTES[k].recomendacao }}
+            </p>
+            <ul class="mt-3 space-y-1">
+              @for (i of analise().grupos[k]; track i.id) {
+                <li class="border-t border-border first:border-0">
+                  <button
+                    type="button"
+                    (click)="selecionar(i.id)"
+                    [attr.aria-pressed]="selecionado() === i.id"
+                    [class]="
+                      'w-full flex items-center gap-2 text-[13px] text-left px-2 py-1.5 rounded-lg transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint/40 ' +
+                      (selecionado() === i.id ? 'bg-mint-soft text-ocean' : 'hover:bg-muted')
+                    "
+                  >
+                    <span class="truncate">{{ i.nome }}</span>
+                    @if (i.alterado) {
+                      <app-icon
+                        name="tune"
+                        [style]="{ fontSize: '14px' }"
+                        className="text-ocean shrink-0"
+                      />
+                    }
+                    <span
+                      class="ml-auto tabular-nums text-muted-foreground text-[12px] whitespace-nowrap"
+                    >
+                      {{ i.qtd }} un · {{ fmtBRL(i.preco) }} · {{ fmtBRL(i.margem) }}/un
+                    </span>
+                  </button>
+                </li>
+              } @empty {
+                <li class="text-[12.5px] text-muted-foreground">Nenhum item neste grupo.</li>
+              }
+            </ul>
+          </div>
+        }
+      </div>
+
+      <!-- Simulador do item -->
+      <div id="cardapio-simulador" class="m3-card rounded-2xl p-5 xl:sticky xl:top-4">
+        <!-- Sugestão da IA: escolhe o prato parado há mais tempo e sugere o aumento ideal -->
+        @if (!iaDisponivel()) {
+          <p class="text-[12.5px] text-muted-foreground" data-testid="ia-so-pro">
+            A sugestão de preço com IA faz parte do plano Premium.
+            <a routerLink="/assinatura" class="font-semibold text-ocean hover:underline"
+              >Conhecer o Premium</a
+            >
+          </p>
+        } @else {
+          <div class="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              (click)="sugerirComIa()"
+              [disabled]="sugerindo() || semChamadas()"
+              class="inline-flex items-center gap-2 h-10 px-4 rounded-full text-sm font-semibold bg-mint-soft text-ocean hover:brightness-95 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              data-testid="sugerir-ia"
+            >
+              <app-icon name="auto_awesome" [style]="{ fontSize: '18px' }" />
+              {{ sugerindo() ? 'Pensando…' : 'Sugerir aumento com IA' }}
+            </button>
+            @if (uso(); as u) {
+              <span class="text-[12px] text-muted-foreground" data-testid="uso-ia">
+                {{ u.remainingToday }} de {{ u.limitPerDay }} sugestões hoje
+              </span>
+            }
+          </div>
+        }
+        @if (erroIa(); as e) {
+          <p class="mt-3 text-[12.5px] text-error" role="alert" data-testid="erro-ia">{{ e }}</p>
+        }
+        @if (sugestao(); as s) {
+          <div
+            class="mt-4 rounded-xl border border-border bg-mint-soft/40 p-3.5"
+            data-testid="sugestao-ia"
+          >
+            <div
+              class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-ocean"
+            >
+              <app-icon name="auto_awesome" [style]="{ fontSize: '14px' }" />
+              Sugestão da IA
+            </div>
+            <div class="mt-1.5 text-[14px] font-semibold leading-snug">
+              @if (s.increasePercent > 0) {
+                {{ s.name }}: de {{ fmtBRL(s.currentPrice) }} para {{ fmtBRL(s.suggestedPrice) }}
+                <span class="font-normal text-muted-foreground"
+                  >(+{{ pct(s.increasePercent) }})</span
+                >
+              } @else {
+                {{ s.name }}: a IA sugere manter {{ fmtBRL(s.currentPrice) }}
+              }
+            </div>
+            <p class="mt-1 text-[13px] leading-relaxed text-muted-foreground">{{ s.reason }}</p>
+            <p class="mt-2 text-[11.5px] text-muted-foreground">
+              @if (aplicada()) {
+                O preço sugerido já está no simulador abaixo. É só uma simulação: nada muda no
+                Cardápio.
+              } @else if (sugestaoNoSimulador()) {
+                O prato está no simulador abaixo: a curva de margem de contribuição mostra por que
+                manter o preço.
+              } @else {
+                Para simular este prato aqui, cadastre o custo e as vendas dele no Cardápio.
+              }
+            </p>
+          </div>
+        }
+        @if (!item() || !original() || !pratoSel() || !faixa()) {
+          <div class="py-10 text-center">
+            <div
+              class="mx-auto h-14 w-14 rounded-2xl bg-mint-soft text-ocean grid place-items-center mb-3"
+            >
+              <app-icon name="touch_app" [style]="{ fontSize: '26px' }" />
+            </div>
+            <div class="text-[14px] font-semibold">Escolha um prato para simular o preço</div>
+            <p class="text-[12.5px] text-muted-foreground max-w-sm mx-auto mt-1.5">
+              Clique em um item das listas ou em um ponto do gráfico. Você poderá mudar o preço e
+              ver o prato se mover entre os grupos.
+            </p>
+          </div>
+        } @else {
+          <div class="space-y-4 mt-5" data-testid="detalhe-prato">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <div class="text-[15px] font-bold tracking-tight truncate">{{ item()!.nome }}</div>
+                <div class="text-[12.5px] text-muted-foreground">
+                  {{ item()!.categoria ?? 'Sem categoria' }} · {{ original()!.qtd }} vendidos nos
+                  últimos 30 dias
+                </div>
+              </div>
+              @if (quadranteSel(); as q) {
+                <app-chip [tone]="QUADRANTES[q].tone" [icon]="QUADRANTES[q].icon">{{
+                  QUADRANTES[q].label
+                }}</app-chip>
+              }
+            </div>
+            <!-- Reunião 07/12: dizer POR QUE o prato está no grupo, com os números da conta. -->
+            @if (motivoSel(); as m) {
+              <p class="-mt-2 text-[12px] text-muted-foreground" data-testid="motivo-quadrante">
+                {{ m }}
+              </p>
+            }
+
+            @if (revisar(pratoSel()!)) {
+              <div
+                class="rounded-xl border border-warning/30 bg-warning/10 px-3 py-2 text-[12.5px] flex flex-wrap items-center gap-2"
+              >
+                <app-icon name="sell" [style]="{ fontSize: '16px' }" className="text-warning" />
+                <span
+                  >Preço sem revisão {{ revisadoLabel(pratoSel()!) }}. Vale conferir se ainda cobre
+                  o custo.</span
+                >
+                <a
+                  routerLink="/cardapio"
+                  [queryParams]="{ item: item()!.id }"
+                  class="ml-auto h-7 px-2.5 inline-flex items-center rounded-lg text-[11.5px] font-semibold text-ocean hover:bg-mint-soft"
+                >
+                  Rever no Cardápio
+                </a>
+              </div>
+            }
+
+            <div>
+              <div class="flex items-end justify-between gap-3 mb-2">
+                <div class="text-[12.5px] font-semibold text-foreground/80">
+                  Se eu cobrar por este prato
+                </div>
+                <div class="text-[20px] font-bold tabular-nums">{{ fmtBRL(item()!.preco) }}</div>
+              </div>
+              <input
+                type="range"
+                class="w-full accent-mint"
+                [attr.aria-label]="'Preço de ' + item()!.nome"
+                [min]="faixa()!.min"
+                [max]="faixa()!.max"
+                [step]="faixa()!.passo"
+                [value]="item()!.preco"
+                (input)="setPreco(item()!.id, rangeValue($event))"
+              />
+              <div
+                class="flex justify-between text-[11px] text-muted-foreground mt-1.5 tabular-nums"
+              >
+                <span>{{ fmtBRL(faixa()!.min) }}</span>
+                <span>preço atual {{ fmtBRL(original()!.preco) }}</span>
+                <span>{{ fmtBRL(faixa()!.max) }}</span>
+              </div>
+            </div>
+
+            <!-- P.6: sensibilidade do cliente ao preço -->
+            <div data-testid="sensibilidade">
+              <div
+                class="text-[12.5px] font-semibold text-foreground/80 mb-1.5 inline-flex items-center gap-1"
+              >
+                Meus clientes são sensíveis a preço?
+                <app-hint
+                  text="Quanto o volume cai quando o preço sobe 1%. Sem escolha aqui, vale a medida no último reajuste (volume das 4 semanas antes contra as 4 depois) ou o perfil de venda da categoria (Cardápio → Perfil de venda das categorias). Pouco = −1,2, médio = −1,8, muito = −2,5. A escolha fica salva no prato e vale em qualquer aparelho."
+                />
+              </div>
+              <div
+                class="inline-flex flex-wrap items-center gap-1 p-1 rounded-full border border-border bg-card"
+              >
+                <button
+                  type="button"
+                  (click)="setSensibilidade(item()!.id, 'auto')"
+                  [attr.aria-pressed]="sensSel() === 'auto'"
+                  data-testid="sens-auto"
+                  [class]="
+                    'h-7 px-3 rounded-full text-[12px] font-semibold transition-colors cursor-pointer ' +
+                    (sensSel() === 'auto'
+                      ? 'bg-mint-soft text-ocean'
+                      : 'text-muted-foreground hover:bg-muted')
+                  "
+                >
+                  {{ autoRotulo() }}
+                </button>
+                @for (s of SENSIBILIDADES; track s.key) {
+                  <button
+                    type="button"
+                    (click)="setSensibilidade(item()!.id, s.key)"
+                    [attr.aria-pressed]="sensSel() === s.key"
+                    [attr.data-testid]="'sens-' + s.key"
+                    [title]="s.desc"
+                    [class]="
+                      'h-7 px-3 rounded-full text-[12px] font-semibold transition-colors cursor-pointer ' +
+                      (sensSel() === s.key
+                        ? 'bg-mint-soft text-ocean'
+                        : 'text-muted-foreground hover:bg-muted')
+                    "
+                  >
+                    {{ s.label }}
+                  </button>
+                }
+              </div>
+              <div class="mt-1 text-[11.5px] text-muted-foreground" data-testid="sens-explica">
+                @if (medidaSel(); as m) {
+                  @if (m.ok) {
+                    No reajuste de {{ m.data.slice(8, 10) }}/{{ m.data.slice(5, 7) }} ({{
+                      fmtBRL(m.de)
+                    }}
+                    → {{ fmtBRL(m.para) }}), as vendas foram de {{ m.antes }} para {{ m.depois }} em
+                    4 semanas: elasticidade {{ fmtE(m.elasticidade) }}.
+                  } @else {
+                    {{ m.motivo }}
+                  }
+                } @else {
+                  Elasticidade {{ fmtE(elasticidadeSel()) }}
+                  @if (usadaSel(); as u) {
+                    @if (u.origem === 'categoria' && !pratoSel()?.category) {
+                      — prato sem categoria: vale "{{ SALES_PROFILE_LABEL[u.perfil] }}" (dê uma
+                      categoria a ele no Cardápio para escolher o perfil).
+                    } @else if (u.origem === 'categoria') {
+                      — perfil "{{ SALES_PROFILE_LABEL[u.perfil] }}" da categoria{{
+                        u.perfilSugerido ? ' (sugerido pelo nome; ajuste no Cardápio)' : ''
+                      }}.
+                    } @else {
+                      — escolhida para este prato.
+                    }
+                  }
+                  Quando houver um reajuste nas vendas, o Mintly mede a dos seus clientes.
+                }
+              </div>
+              @if (elasticidadeCardapio(); as ec) {
+                <p
+                  class="mt-1 text-[11.5px] text-muted-foreground"
+                  data-testid="elasticidade-cardapio"
+                >
+                  No simulador geral (todos os preços juntos) vale {{ fmtE(ec.valor) }}: a média dos
+                  {{ ec.pratos }} pratos com venda, pesada pelo faturamento de cada um.
+                </p>
+              }
+              @if (erroSensibilidade(); as e) {
+                <p class="mt-1 text-[12px] text-error" role="alert">{{ e }}</p>
+              }
+            </div>
+
+            <div class="rounded-xl bg-muted/50 border border-border p-3.5 space-y-1.5">
+              <div class="text-[13px] leading-relaxed">
+                Se você cobrar <strong class="tabular-nums">{{ fmtBRL(item()!.preco) }}</strong
+                >, a margem deste item passa de
+                <strong class="tabular-nums">{{ fmtBRL(original()!.margem) }}</strong> para
+                <strong class="tabular-nums">{{ fmtBRL(item()!.margem) }}</strong> por unidade ({{
+                  item()!.margemPct.toFixed(0)
+                }}%)<span data-testid="qtd-nova">{{ qtdFrase() }}</span
+                >.
+              </div>
+              <div
+                [class]="
+                  'text-[13px] font-semibold tabular-nums ' +
+                  (impacto() > 0
+                    ? 'text-success'
+                    : impacto() < 0
+                      ? 'text-error'
+                      : 'text-muted-foreground')
+                "
+              >
+                @if (impacto() === 0) {
+                  Sem mudança na margem de contribuição do mês.
+                } @else {
+                  ≈ {{ impacto() > 0 ? '+' : '−' }}{{ fmtBRL(Math.abs(impacto())) }}/mês na margem
+                  de contribuição do prato, já contando a mudança nas vendas.
+                }
+              </div>
+              @if (riscoSel()) {
+                <div class="text-[12px] font-semibold text-error" data-testid="risco-cliente">
+                  As vendas caem mais de 30%: risco de perder o cliente de vez.
+                </div>
+              }
+              <div class="text-[11px] text-muted-foreground">
+                Cliente que deixa de comprar por preço nem sempre volta quando o preço cai. Prefira
+                reajustar em passos de até 5–10% e medir antes do próximo.
+              </div>
+            </div>
+
+            @if (curva(); as cv) {
+              <div data-testid="curva-lucro">
+                <div
+                  class="text-[12.5px] font-semibold text-foreground/80 mb-1 flex items-center gap-1"
+                >
+                  Margem de contribuição do prato por mês × preço
+                  <app-hint
+                    text="Margem de contribuição = (preço − custo do prato) × unidades vendidas no mês. É o que o prato deixa para pagar as despesas fixas (aluguel, salários) e o lucro; não é o lucro final."
+                  />
+                </div>
+                <svg
+                  viewBox="0 0 320 120"
+                  class="w-full h-[120px]"
+                  role="img"
+                  aria-label="Margem de contribuição do prato em cada preço"
+                >
+                  @if (cv.zona) {
+                    <rect
+                      [attr.x]="cv.zona.x"
+                      y="0"
+                      [attr.width]="cv.zona.w"
+                      height="116"
+                      fill="var(--error)"
+                      opacity="0.08"
+                    />
+                  }
+                  <line
+                    x1="0"
+                    x2="320"
+                    [attr.y1]="cv.zeroY"
+                    [attr.y2]="cv.zeroY"
+                    stroke="var(--border)"
+                    stroke-dasharray="3 3"
+                  />
+                  <path [attr.d]="cv.linha" fill="none" stroke="var(--ocean)" stroke-width="2" />
+                  <circle
+                    [attr.cx]="cv.melhor.x"
+                    [attr.cy]="cv.melhor.y"
+                    r="4"
+                    fill="var(--success)"
+                  />
+                  <circle
+                    [attr.cx]="cv.atual.x"
+                    [attr.cy]="cv.atual.y"
+                    r="4"
+                    fill="var(--card)"
+                    stroke="var(--ocean)"
+                    stroke-width="2"
+                  />
+                </svg>
+                <div class="flex flex-wrap gap-x-4 gap-y-1 text-[11.5px] text-muted-foreground">
+                  <span class="inline-flex items-center gap-1.5"
+                    ><span
+                      class="h-2.5 w-2.5 rounded-full"
+                      style="background: var(--success)"
+                    ></span
+                    ><span data-testid="preco-maior-lucro"
+                      >Preço de maior margem nesta faixa: {{ fmtBRL(cv.melhor.preco) }} (≈
+                      {{ fmtBRL(cv.melhor.lucro) }}/mês de margem de contribuição)</span
+                    ></span
+                  >
+                  <span class="inline-flex items-center gap-1.5"
+                    ><span
+                      class="h-2.5 w-2.5 rounded-full border-2"
+                      style="border-color: var(--ocean)"
+                    ></span
+                    >Preço simulado</span
+                  >
+                  @if (cv.zona) {
+                    <span class="inline-flex items-center gap-1.5"
+                      ><span
+                        class="h-2.5 w-2.5 rounded-sm"
+                        style="background: var(--error); opacity: 0.3"
+                      ></span
+                      >Vendas caem mais de 30%</span
+                    >
+                  }
+                </div>
+                @if (otimo(); as ot) {
+                  <div class="mt-1 text-[11.5px] text-muted-foreground" data-testid="preco-otimo">
+                    Com elasticidade {{ fmtE(elasticidadeSel()) }}, o preço de maior margem de
+                    contribuição é {{ fmtBRL(ot) }} (custo × e ÷ (e + 1)).
+                  </div>
+                } @else {
+                  <div class="mt-1 text-[11.5px] text-muted-foreground" data-testid="preco-otimo">
+                    Com clientes pouco sensíveis (elasticidade acima de −1), subir o preço sempre
+                    aumenta a margem na conta, mas o risco de perder clientes cresce.
+                  </div>
+                }
+              </div>
+            }
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                (click)="voltarPreco(item()!.id)"
+                [disabled]="!item()!.alterado"
+                class="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-full text-sm font-semibold border border-border bg-card hover:bg-muted text-foreground transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <app-icon name="restart_alt" [style]="{ fontSize: '18px' }" />
+                Voltar ao preço atual
+              </button>
+              @if (item()!.alterado) {
+                <a
+                  routerLink="/cardapio"
+                  [queryParams]="{ item: item()!.id, preco: item()!.preco }"
+                  class="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-full text-sm font-semibold bg-mint text-primary-foreground hover:brightness-95 transition"
+                >
+                  <app-icon name="restaurant_menu" [style]="{ fontSize: '18px' }" />
+                  Mudar o preço no Cardápio
+                </a>
+              }
+              <button
+                type="button"
+                (click)="selecionar(item()!.id)"
+                class="inline-flex items-center justify-center h-10 px-4 rounded-full text-sm font-semibold text-ocean hover:bg-mint-soft transition cursor-pointer"
+              >
+                Fechar
+              </button>
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+
+    <!-- Gráfico (sob demanda) -->
+    <div class="flex justify-center">
+      <button
+        type="button"
+        (click)="verGrafico.set(!verGrafico())"
+        class="inline-flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint/40 rounded-lg px-2 py-1"
+      >
+        <app-icon
+          [name]="verGrafico() ? 'view_list' : 'scatter_plot'"
+          [style]="{ fontSize: '16px' }"
+        />
+        {{ verGrafico() ? 'Ver em lista / voltar' : 'Ver no gráfico' }}
+      </button>
+    </div>
+
+    @if (verGrafico()) {
+      <app-chart-card
+        title="Onde cada prato está no seu cardápio"
+        description="Clique em um ponto (ou em um item da lista) para simular um novo preço."
+        [loading]="loading()"
+        [height]="520"
+      >
+        <span slot="title-extra">
+          <app-hint
+            text="Cruzamos quanto cada item vende com quanto ele deixa por unidade, em R$, para mostrar o que proteger, promover ou repensar. Método de menu engineering de Kasavana & Smith (1982): a linha vertical é 70% da média de vendidos por prato; a horizontal, a margem média ponderada pelas vendas. As médias são do grupo escolhido em 'Comparar com' (só pratos do mesmo perfil de venda)."
+          />
+        </span>
+        @if (categoriasMatriz().length > 1) {
+          <div slot="action">
+            <select
+              class="h-8 rounded-full border border-border bg-card px-3 text-[12px] font-semibold cursor-pointer"
+              aria-label="Filtrar por categoria"
+              data-testid="matriz-categoria"
+              (change)="categoriaFiltro.set($any($event.target).value)"
+            >
+              <option value="">Todas as categorias</option>
+              @for (c of categoriasMatriz(); track c) {
+                <option [value]="c" [selected]="categoriaFiltro() === c">{{ c }}</option>
+              }
+            </select>
+          </div>
+        }
+        <app-scatter-chart
+          [points]="pontos()"
+          [ghost]="fantasma()"
+          [selectedId]="selecionado()"
+          [mediaX]="analise().limiarQtd"
+          [mediaY]="analise().margemMedia"
+          [xMax]="xMax()"
+          [yMin]="yMin()"
+          [yMax]="yMax()"
+          (pointClick)="selecionar($event)"
+        />
+      </app-chart-card>
+    }
+  } @else if (pratos().length > 0) {
+    <div class="m3-card rounded-2xl p-5">
+      <div class="flex items-start gap-3">
+        <span class="h-9 w-9 rounded-xl grid place-items-center bg-mint-soft text-ocean shrink-0">
+          <app-icon name="insights" [style]="{ fontSize: '20px' }" />
+        </span>
+        <div>
+          <div class="text-[14px] font-bold tracking-tight">
+            A análise do cardápio ainda não tem dados
+          </div>
+          <p class="text-[12.5px] text-muted-foreground mt-1 max-w-[640px] leading-relaxed">
+            Para separar os pratos em Melhores, Populares, Promissores e Fracos, o Mintly precisa do
+            <strong>custo</strong> de cada prato e de quantas unidades ele
+            <strong>vende por mês</strong>. Preencha no
+            <a routerLink="/cardapio" class="font-semibold text-ocean hover:underline">Cardápio</a>
+            (Editar).
+          </p>
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (pratos().length === 0 && !loading()) {
+    <div class="m3-card rounded-2xl">
+      <app-empty-state
+        icon="restaurant_menu"
+        title="Seu cardápio está vazio"
+        description="Cadastre seus pratos com preço e custo no Cardápio. Aqui o Mintly mostra quais proteger, promover ou repensar e deixa você simular o preço de cada um."
+        [hasAction]="true"
+      >
+        <a
+          routerLink="/cardapio"
+          class="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-mint text-primary-foreground text-sm font-semibold hover:brightness-95"
+        >
+          Ir para o Cardápio
+        </a>
+      </app-empty-state>
+    </div>
+  }
+
+  <p class="text-[11.5px] text-muted-foreground leading-relaxed pb-2">
+    Análise de cardápio baseada na metodologia de menu engineering (Kasavana & Smith, 1982). As
+    simulações de preço são estimativas e já contam a queda (ou a alta) das vendas pela
+    sensibilidade escolhida. Aqui você só simula: para mudar o preço de verdade, use o Cardápio.
+    Mudar o preço ou escolher "Não quero mudar" lá conta como revisão e silencia o aviso do sino por
+    cerca de 5 meses e meio.
+  </p>
+</div>

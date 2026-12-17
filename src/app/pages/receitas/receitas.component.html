@@ -1,0 +1,598 @@
+<div class="space-y-6">
+  <!-- 1 — Período -->
+  <div class="flex flex-wrap items-center gap-2">
+    <div
+      data-tour="periodo"
+      class="inline-flex flex-wrap items-center gap-1 p-1 rounded-full border border-border bg-card"
+    >
+      @for (p of periods; track p) {
+        <button
+          type="button"
+          (click)="setPeriod(p)"
+          [attr.aria-pressed]="period() === p"
+          [class]="
+            'h-8 px-3.5 rounded-full text-[12.5px] font-semibold transition-colors duration-150 cursor-pointer ' +
+            (period() === p
+              ? 'bg-mint-soft text-ocean'
+              : 'text-muted-foreground hover:bg-muted hover:text-foreground')
+          "
+        >
+          {{ p }}
+        </button>
+      }
+    </div>
+    @if (period() === 'Personalizado') {
+      <div
+        class="inline-flex items-center gap-1.5 h-9 px-2.5 rounded-lg border border-border bg-card"
+      >
+        <input
+          type="date"
+          [value]="customFrom()"
+          (change)="setCustomFrom($any($event.target).value)"
+          aria-label="Data inicial"
+          class="bg-transparent outline-none text-[12.5px]"
+        />
+        <span class="text-[12px] text-muted-foreground">até</span>
+        <input
+          type="date"
+          [value]="customTo()"
+          (change)="setCustomTo($any($event.target).value)"
+          aria-label="Data final"
+          class="bg-transparent outline-none text-[12.5px]"
+        />
+      </div>
+    }
+    @if (data(); as d) {
+      <div class="ml-auto text-[12px] text-muted-foreground">Referência: {{ d.refLabel }}</div>
+    }
+  </div>
+
+  @if (data(); as d) {
+    @if (d.pedidos === 0) {
+      <div class="rounded-2xl border border-border bg-card">
+        <app-empty-state
+          icon="payments"
+          title="Nenhuma receita recebida neste período"
+          description="As receitas vêm das entradas que você registra em Movimentações como recebidas. Registre uma venda para ver os números aqui."
+          [hasAction]="true"
+        >
+          <a
+            routerLink="/movimentacoes"
+            class="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-mint text-primary-foreground text-sm font-semibold hover:brightness-95"
+          >
+            Ir para Movimentações
+          </a>
+        </app-empty-state>
+      </div>
+    } @else {
+      <!-- 2 — KPIs -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6" data-tour="kpis">
+        <app-stat-card
+          label="Recebido no período"
+          [value]="fmtBRL(d.receitaBruta)"
+          [delta]="{
+            value: d.deltas.receitaBruta,
+            up: d.deltasUp.receitaBruta,
+            flat: d.deltasFlat.receitaBruta,
+            note: d.comparacaoLabel,
+          }"
+          icon="payments"
+          status="positive"
+          [spark]="d.sparks.receitaBruta"
+        >
+          <app-hint slot="hint" [text]="h.receitaBrutaRecebida" />
+        </app-stat-card>
+        <app-stat-card
+          label="Receita líquida"
+          [value]="fmtBRL(d.receitaLiquida)"
+          [delta]="{
+            value: d.deltas.receitaLiquida,
+            up: d.deltasUp.receitaLiquida,
+            flat: d.deltasFlat.receitaLiquida,
+            note: d.comparacaoLabel,
+          }"
+          icon="account_balance"
+          status="neutral"
+          [spark]="d.sparks.receitaLiquida"
+        >
+          <app-hint slot="hint" [text]="h.receitaLiquida" />
+        </app-stat-card>
+        <app-stat-card
+          label="Ticket médio"
+          [value]="fmtBRL(d.ticketMedio)"
+          [delta]="{
+            value: d.deltas.ticketMedio,
+            up: d.deltasUp.ticketMedio,
+            flat: d.deltasFlat.ticketMedio,
+            note: d.comparacaoLabel,
+          }"
+          icon="receipt_long"
+          status="neutral"
+          [spark]="d.sparks.ticketMedio"
+        >
+          <app-hint slot="hint" [text]="h.ticketMedio" />
+        </app-stat-card>
+        <app-stat-card
+          [label]="d.pedidosLabel"
+          [value]="d.pedidos.toLocaleString('pt-BR')"
+          [delta]="{
+            value: d.deltas.pedidos,
+            up: d.deltasUp.pedidos,
+            flat: d.deltasFlat.pedidos,
+            note: d.comparacaoLabel,
+          }"
+          icon="restaurant"
+          status="neutral"
+          [spark]="d.sparks.pedidos"
+        >
+          <app-hint slot="hint" [text]="h.vendas" />
+        </app-stat-card>
+      </div>
+
+      <!-- 3 — Insight de canal -->
+      @if (d.canais[1].receita > 0 && d.canais[1].liquida < d.canais[1].receita * 0.9) {
+        <app-insight-card
+          severity="oportunidade"
+          title="No delivery, uma parte da venda fica com a plataforma"
+          [description]="
+            'Dos ' +
+            fmtBRL(d.canais[1].receita) +
+            ' vendidos no delivery, restam cerca de ' +
+            fmtBRL(d.canais[1].liquida) +
+            ' depois das taxas e impostos.'
+          "
+          action="Ver detalhes por canal"
+          (actionClick)="scrollToCanais()"
+        />
+      }
+
+      <!-- 4 — Cascata bruta -> líquida -->
+      <app-chart-card
+        title="Receita: bruta → líquida"
+        description="Quanto do faturamento realmente fica com você"
+        [loading]="loading()"
+        [height]="300"
+      >
+        <span slot="title-extra"><app-hint [text]="h.brutaLiquida" /></span>
+        @if (composicao().length === 0) {
+          <p class="h-full grid place-items-center text-[13px] text-muted-foreground">
+            Sem vendas recebidas no período.
+          </p>
+        } @else {
+          <div class="h-full flex flex-col justify-center gap-5" data-testid="bruta-liquida">
+            <div class="text-[13px] text-muted-foreground">
+              De <span class="font-semibold text-foreground">{{ fmtBRL(d.receitaBruta) }}</span>
+              vendidos
+            </div>
+            <div
+              class="flex h-10 w-full overflow-hidden rounded-xl bg-muted"
+              role="img"
+              [attr.aria-label]="
+                'Fica com você ' +
+                fmtPct(composicao()[0].pct) +
+                ', taxas ' +
+                fmtPct(composicao()[1].pct) +
+                ', impostos ' +
+                fmtPct(composicao()[2].pct)
+              "
+            >
+              @for (p of composicao(); track p.chave) {
+                @if (p.pct > 0) {
+                  <div
+                    class="h-full"
+                    [style.width.%]="p.pct"
+                    [style.background]="p.cor"
+                    [title]="p.nome + ': ' + fmtBRL(p.valor) + ' (' + fmtPct(p.pct) + ')'"
+                  ></div>
+                }
+              }
+            </div>
+            <ul class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              @for (p of composicao(); track p.chave) {
+                <li
+                  class="rounded-xl border border-border p-3"
+                  [attr.data-testid]="'composicao-' + p.chave"
+                >
+                  <div class="flex items-center gap-2 text-[12px] text-muted-foreground">
+                    <span
+                      class="h-2.5 w-2.5 rounded-full shrink-0"
+                      [style.background]="p.cor"
+                    ></span>
+                    {{ p.nome }}
+                  </div>
+                  <div class="text-[16px] font-bold tabular-nums mt-0.5">{{ fmtBRL(p.valor) }}</div>
+                  <div class="text-[12px] text-muted-foreground tabular-nums">
+                    {{ fmtPct(p.pct) }}
+                  </div>
+                </li>
+              }
+            </ul>
+          </div>
+        }
+      </app-chart-card>
+
+      <!-- 5 — Heatmap -->
+      <div class="m3-card rounded-2xl p-5" data-tour="quando-vende">
+        <div class="flex items-start justify-between gap-4 mb-4">
+          <div>
+            <h3 class="text-[15px] font-bold tracking-tight inline-flex items-center gap-1.5">
+              Quando você mais vende
+              <app-hint
+                text="Soma das vendas pelo dia da venda. Dia: por hora (só vendas com hora informada). Semana: por dia da semana, com o índice contra a média. Mês: por dia do mês. Ano: os últimos 12 meses contra o ano anterior. Mapa: dia da semana × faixa do dia (manhã até 11h, almoço até 15h, tarde até 18h, noite depois). Útil para planejar equipe e estoque."
+              />
+            </h3>
+            <p class="text-[12.5px] text-muted-foreground mt-0.5">
+              {{ quandoSubtitulo() }}
+            </p>
+            @if (modoQuando() === 'mapa' && d.heatmap && d.heatmapCobertura) {
+              <p class="text-[12px] text-muted-foreground mt-0.5" data-testid="mapa-cobertura">
+                {{ d.heatmapCobertura }}
+              </p>
+            }
+          </div>
+        </div>
+        <div
+          class="inline-flex flex-wrap items-center gap-1 p-1 mb-4 rounded-full border border-border bg-card"
+          role="group"
+          aria-label="Ver por"
+        >
+          @for (m of modosQuando; track m.key) {
+            <button
+              type="button"
+              (click)="modoQuando.set(m.key)"
+              [attr.aria-pressed]="modoQuando() === m.key"
+              [attr.data-testid]="'quando-' + m.key"
+              [class]="
+                'h-8 px-3 rounded-full text-[12px] font-semibold transition-colors duration-150 cursor-pointer ' +
+                (modoQuando() === m.key
+                  ? 'bg-mint-soft text-ocean'
+                  : 'text-muted-foreground hover:bg-muted')
+              "
+            >
+              {{ m.label }}
+            </button>
+          }
+        </div>
+        @if (modoQuando() !== 'mapa') {
+          <div class="h-[280px]" data-testid="quando-grafico">
+            @switch (modoQuando()) {
+              @case ('dia') {
+                @if (d.quando.hora.pontos.length === 0) {
+                  <div
+                    class="h-full rounded-xl border border-dashed border-border grid place-items-center text-center px-6"
+                  >
+                    <p class="text-[13px] text-muted-foreground max-w-[420px]">
+                      Para ver a hora em que você mais vende, preencha a "Hora da venda" ao lançar
+                      uma entrada.
+                      <a
+                        routerLink="/movimentacoes"
+                        class="font-semibold text-ocean underline underline-offset-2"
+                        >Ir para Movimentações</a
+                      >
+                    </p>
+                  </div>
+                } @else {
+                  <app-bar-chart
+                    [data]="d.quando.hora.pontos"
+                    categoryKey="hora"
+                    [series]="quandoSerie"
+                    orientation="columns"
+                    [valueFormatter]="abrev"
+                  />
+                }
+              }
+              @case ('semana') {
+                <app-bar-chart
+                  [data]="semanaRotulada()"
+                  categoryKey="rotulo"
+                  [series]="quandoSerie"
+                  orientation="columns"
+                  [valueFormatter]="abrev"
+                />
+              }
+              @case ('mes') {
+                <app-bar-chart
+                  [data]="d.quando.mes"
+                  categoryKey="dia"
+                  [series]="quandoSerie"
+                  orientation="columns"
+                  [valueFormatter]="abrev"
+                />
+              }
+              @case ('ano') {
+                <app-line-chart
+                  [data]="d.quando.ano"
+                  categoryKey="mes"
+                  [series]="quandoAnoSeries"
+                  [valueFormatter]="abrev"
+                />
+              }
+            }
+          </div>
+          <p class="mt-2 text-[12px] text-muted-foreground" data-testid="quando-legenda">
+            @switch (modoQuando()) {
+              @case ('dia') {
+                Vendas de cada hora no período.
+                @if (d.quando.hora.semHora > 0) {
+                  {{ d.quando.hora.semHora }} vendas sem hora ficam de fora.
+                }
+              }
+              @case ('semana') {
+                Vendas por dia da semana no período; o número é quanto o dia vende contra a média
+                (1,40× = 40% acima).
+                @if (melhorDia(); as md) {
+                  O dia mais forte é {{ md.dia }}.
+                }
+              }
+              @case ('mes') {
+                Vendas por dia do mês: mostra o efeito do dia do pagamento e das datas
+                comemorativas.
+              }
+              @case ('ano') {
+                Vendas dos últimos 12 meses, com o mesmo mês do ano anterior tracejado.
+              }
+            }
+          </p>
+        } @else if (loading()) {
+          <div class="h-[280px] w-full rounded-xl bg-muted animate-pulse"></div>
+        } @else if (!d.heatmap) {
+          <div
+            class="h-[220px] rounded-xl border border-dashed border-border grid place-items-center text-center px-6"
+          >
+            <div>
+              <app-icon
+                name="calendar_month"
+                className="text-muted-foreground"
+                [style]="{ fontSize: '28px' }"
+              />
+              <p class="mt-2 text-[13px] font-semibold">Nenhuma venda com hora neste período</p>
+              <p class="mt-1 text-[12px] text-muted-foreground max-w-[380px] mx-auto">
+                {{ d.heatmapVazioMsg }}
+              </p>
+            </div>
+          </div>
+        } @else {
+          <div class="overflow-x-auto">
+            <div class="min-w-[520px]">
+              <div class="grid grid-cols-[64px_repeat(4,1fr)] gap-2 mb-2">
+                <div></div>
+                @for (f of faixas; track f) {
+                  <div class="text-[11.5px] font-semibold text-muted-foreground text-center">
+                    {{ f }}
+                  </div>
+                }
+              </div>
+              @for (dia of diasSemana; track dia) {
+                <div class="grid grid-cols-[64px_repeat(4,1fr)] gap-2 mb-2 items-center">
+                  <div class="text-[12px] font-semibold text-muted-foreground">{{ dia }}</div>
+                  @for (faixa of faixas; track faixa) {
+                    @if (heatmapCell(dia, faixa); as cell) {
+                      <div
+                        tabindex="0"
+                        class="h-11 rounded-xl border border-border grid place-items-center text-[11px] font-semibold tabular-nums transition-all duration-150 hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint/40"
+                        [style.background]="heatmapBg(cell.valor)"
+                        [style.color]="heatmapColor(cell.valor)"
+                        [title]="dia + ' · ' + faixa + ': ' + fmtBRL(cell.valor)"
+                      >
+                        {{ cell.valor === 0 ? '—' : abrev(cell.valor) }}
+                      </div>
+                    }
+                  }
+                </div>
+              }
+              <div class="flex items-center gap-2 mt-4 text-[11.5px] text-muted-foreground">
+                <span>Menos vendas</span>
+                @for (p of [0.1, 0.3, 0.5, 0.7, 0.9]; track p) {
+                  <span
+                    class="h-3.5 w-7 rounded border border-border"
+                    [style.background]="
+                      'color-mix(in oklab, var(--mint) ' + p * 90 + '%, transparent)'
+                    "
+                  ></span>
+                }
+                <span>Mais vendas</span>
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+
+      <!-- 6 — Ranking -->
+      <app-chart-card
+        title="Itens mais vendidos"
+        [description]="rankingDescription(d.semPratos)"
+        [loading]="loading()"
+        [height]="430"
+      >
+        <span slot="title-extra"><app-hint [text]="h.itensMaisVendidos" /></span>
+        <div
+          slot="action"
+          class="inline-flex items-center gap-1 p-1 rounded-full border border-border bg-card"
+        >
+          @for (m of rankModes; track m.key) {
+            <button
+              type="button"
+              (click)="rankMode.set(m.key)"
+              [attr.aria-pressed]="rankMode() === m.key"
+              [attr.data-testid]="'ranking-' + m.key"
+              [class]="
+                'h-8 px-3 rounded-full text-[12px] font-semibold transition-colors duration-150 cursor-pointer ' +
+                (rankMode() === m.key
+                  ? 'bg-mint-soft text-ocean'
+                  : 'text-muted-foreground hover:bg-muted')
+              "
+            >
+              {{ m.label }}
+            </button>
+          }
+        </div>
+        <app-bar-chart
+          [data]="ranking()"
+          categoryKey="nome"
+          [series]="rankingSeries()"
+          orientation="bars"
+          [categoryLabelWidth]="178"
+          [valueFormatter]="rankingValueFormatter()"
+          [tooltipFormatter]="rankingTooltipFormatter()"
+        />
+      </app-chart-card>
+
+      <!-- 7 — Categoria + Canal -->
+      <div id="receitas-canais" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <app-chart-card
+          title="Receita por categoria"
+          description="Quanto cada categoria representa"
+          [loading]="loading()"
+          [height]="300"
+        >
+          <span slot="title-extra"><app-hint [text]="h.receitaPorCategoria" /></span>
+          <app-bar-chart
+            [data]="d.porCategoria"
+            categoryKey="categoria"
+            [series]="categoriaSeries"
+            orientation="bars"
+            [categoryLabelWidth]="130"
+            [valueFormatter]="abrev"
+            [tooltipFormatter]="fmtBRL"
+          />
+        </app-chart-card>
+
+        <app-chart-card
+          [title]="d.temEncomendas ? 'Salão, Delivery e Encomendas' : 'Salão vs. Delivery'"
+          description="Receita por canal e o que sobra depois das taxas"
+          [loading]="loading()"
+          [height]="300"
+        >
+          <span slot="title-extra">
+            <app-hint [text]="h.canais" />
+          </span>
+          <div class="h-full flex flex-col">
+            <div class="flex-1 min-h-0">
+              <app-bar-chart
+                [data]="d.canais"
+                categoryKey="canal"
+                [series]="canaisSeries"
+                orientation="columns"
+                [valueFormatter]="abrev"
+              />
+            </div>
+            <!-- Reunião 07/12: o gráfico não tinha legenda (qual barra é bruta e qual é líquida). -->
+            <ul
+              class="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-[12px]"
+              data-testid="canais-legenda"
+            >
+              @for (s of canaisSeries; track s.key) {
+                <li class="inline-flex items-center gap-1.5">
+                  <span class="h-2.5 w-2.5 rounded-sm" [style.background]="s.color"></span
+                  >{{ s.name }}
+                </li>
+              }
+            </ul>
+            <div class="mt-3 space-y-1.5">
+              @for (c of d.canais; track c.canal) {
+                <div class="flex items-center gap-2 text-[12px]">
+                  <app-chip [tone]="canalChip(c.canal).tone" [icon]="canalChip(c.canal).icon">
+                    {{ c.canal }}
+                  </app-chip>
+                  <span class="text-muted-foreground truncate">{{ c.nota }}</span>
+                  <span class="ml-auto font-semibold tabular-nums whitespace-nowrap"
+                    >líquido {{ fmtBRL(c.liquida) }}</span
+                  >
+                </div>
+              }
+            </div>
+          </div>
+        </app-chart-card>
+      </div>
+
+      <!-- P.2 — Sazonalidade por canal -->
+      <app-chart-card
+        title="Sazonalidade por canal"
+        description="Últimos 12 meses pelo dia da venda. Embaixo de cada mês, o índice sazonal (verde é alta, laranja é baixa)."
+        [loading]="loading()"
+        [height]="320"
+      >
+        <span slot="title-extra"><app-hint [text]="h.sazonalidadeCanal" /></span>
+        <div class="h-full flex flex-col" data-testid="sazonalidade">
+          <div class="flex-1 min-h-0">
+            <app-stacked-bars
+              [data]="sazonalLinhas()"
+              categoryKey="mes"
+              [series]="sazonalSeries()"
+              subKey="indiceTxt"
+              [subColorFor]="sazonalCor"
+              [valueFormatter]="abrev"
+              [tooltipFormatter]="fmtBRL"
+            />
+          </div>
+          <p class="mt-2 text-[12px] text-muted-foreground" data-testid="sazonalidade-resumo">
+            @if (d.sazonalidade.resumo) {
+              {{ d.sazonalidade.resumo }} Média mensal: {{ fmtBRL(d.sazonalidade.mediaMensal) }}.
+            } @else {
+              Com menos de 3 meses de vendas ainda não dá para calcular o índice sazonal.
+            }
+          </p>
+        </div>
+      </app-chart-card>
+
+      <!-- 8 — Formas de pagamento -->
+      <app-chart-card
+        title="Formas de pagamento"
+        description="Como seus clientes pagam"
+        [loading]="loading()"
+        [height]="280"
+      >
+        <span slot="title-extra"><app-hint [text]="h.formasPagamento" /></span>
+        <app-bar-chart
+          [data]="d.formasPagamento"
+          categoryKey="rotulo"
+          [series]="formasPagamentoSeries"
+          orientation="bars"
+          [categoryLabelWidth]="90"
+          [valueFormatter]="abrev"
+          [colorFor]="payColor.bind(this)"
+        />
+      </app-chart-card>
+
+      <!-- 9 — Tendência -->
+      <app-chart-card
+        title="Tendência de receita"
+        [description]="d.tendenciaDescricao"
+        [loading]="loading()"
+        [height]="320"
+      >
+        <span slot="title-extra"><app-hint [text]="h.tendenciaReceita" /></span>
+        <div
+          slot="action"
+          class="inline-flex items-center gap-1 p-1 rounded-full border border-border bg-card"
+        >
+          @for (m of ['total', 'canal']; track m) {
+            <button
+              type="button"
+              (click)="trendMode.set($any(m))"
+              [attr.aria-pressed]="trendMode() === m"
+              [class]="
+                'h-8 px-3 rounded-full text-[12px] font-semibold transition-colors duration-150 cursor-pointer ' +
+                (trendMode() === m
+                  ? 'bg-mint-soft text-ocean'
+                  : 'text-muted-foreground hover:bg-muted')
+              "
+            >
+              {{ m === 'total' ? 'Total' : 'Por canal' }}
+            </button>
+          }
+        </div>
+        <app-line-chart
+          [data]="d.tendencia"
+          categoryKey="mes"
+          [series]="trendMode() === 'total' ? tendenciaSeriesTotal() : tendenciaSeriesCanal()"
+          [valueFormatter]="abrev"
+        />
+      </app-chart-card>
+
+      <div class="text-[12px] text-muted-foreground">
+        Impostos sobre venda no período ({{ d.refLabel }}): {{ fmtBRL(d.impostos) }}.
+      </div>
+    }
+  }
+</div>

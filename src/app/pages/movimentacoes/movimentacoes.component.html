@@ -1,0 +1,1696 @@
+<div class="space-y-6">
+  <!-- Header -->
+  <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+    <div>
+      <h2 class="text-2xl font-bold tracking-tight">Movimentações</h2>
+      <p class="text-muted-foreground text-sm mt-1">
+        Registre e acompanhe suas receitas e despesas.
+      </p>
+    </div>
+    <div class="flex flex-wrap gap-2 sm:shrink-0 sm:justify-end" data-tour="novo-lancamento">
+      <button
+        type="button"
+        (click)="tutorialLancamento()"
+        data-testid="tutorial-lancamento"
+        data-tour="como-lancar"
+        class="flex flex-1 sm:flex-none justify-center items-center gap-1.5 whitespace-nowrap h-10 px-3 rounded-xl text-ocean text-sm font-medium hover:bg-mint-soft transition cursor-pointer"
+      >
+        <app-icon name="school" [style]="{ fontSize: '20px' }" /><span>Como lançar?</span>
+      </button>
+      <button
+        (click)="openCreate('expense')"
+        class="flex flex-1 sm:flex-none justify-center items-center gap-1.5 sm:gap-2 whitespace-nowrap h-10 px-3 sm:px-4 rounded-xl border border-border bg-card text-foreground text-sm font-medium hover:bg-muted transition cursor-pointer"
+      >
+        <app-icon name="trending_down" [style]="{ fontSize: '20px' }" /><span>Nova saída</span>
+      </button>
+      <button
+        (click)="openCreate('income')"
+        class="flex flex-1 sm:flex-none justify-center items-center gap-1.5 sm:gap-2 whitespace-nowrap h-10 px-3 sm:px-4 rounded-xl bg-mint text-primary-foreground text-sm font-medium hover:brightness-95 transition cursor-pointer"
+      >
+        <app-icon name="trending_up" [style]="{ fontSize: '20px' }" /><span>Nova entrada</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Summary -->
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4" data-tour="resumo">
+    <div class="m3-card p-5 flex flex-col gap-1">
+      <span class="text-[12px] text-muted-foreground font-medium uppercase tracking-wide"
+        >Entradas recebidas</span
+      >
+      <span class="text-2xl font-bold text-success">{{ fmtBRL(totalIn()) }}</span>
+      <span class="text-[12px] text-muted-foreground">Receitas confirmadas</span>
+    </div>
+    <div class="m3-card p-5 flex flex-col gap-1">
+      <span class="text-[12px] text-muted-foreground font-medium uppercase tracking-wide"
+        >Saídas confirmadas</span
+      >
+      <span class="text-2xl font-bold text-error">{{ fmtBRL(totalOut()) }}</span>
+      <span class="text-[12px] text-muted-foreground">Despesas pagas</span>
+    </div>
+    <div class="m3-card p-5 flex flex-col gap-1">
+      <span class="text-[12px] text-muted-foreground font-medium uppercase tracking-wide"
+        >Saldo pendente</span
+      >
+      <span
+        [class]="'text-2xl font-bold ' + (totalPending() >= 0 ? 'text-warning' : 'text-error')"
+        >{{ fmtBRL(totalPending()) }}</span
+      >
+      <span class="text-[12px] text-muted-foreground">Aguardando confirmação</span>
+    </div>
+  </div>
+
+  <!-- Filters -->
+  <app-filter-bar
+    data-tour="filtros"
+    [query]="query()"
+    (queryChange)="query.set($event)"
+    [activeCount]="activeFilters()"
+    (clearAll)="clearFilters()"
+  >
+    <app-filter-select
+      label="Tipo"
+      [value]="typeFilter()"
+      [options]="typeOpts"
+      (valueChange)="setTypeFilter($any($event))"
+    />
+    <app-filter-select
+      label="Status"
+      [value]="statusFilter()"
+      [options]="statusOpts()"
+      (valueChange)="statusFilter.set($any($event))"
+    />
+    <app-filter-select
+      label="Período"
+      [value]="period()"
+      [options]="periodOpts"
+      (valueChange)="period.set($any($event))"
+    />
+    @if (period() === 'custom') {
+      <app-filter-date-range
+        [from]="dateFrom()"
+        [to]="dateTo()"
+        (fromChange)="dateFrom.set($event)"
+        (toChange)="dateTo.set($event)"
+      />
+    }
+  </app-filter-bar>
+
+  <!-- List -->
+  @if (movements().length === 0 && (!loaded() || loading())) {
+    <div class="m3-card p-4 space-y-3" aria-busy="true" data-testid="lista-carregando">
+      <span class="sr-only">Carregando…</span>
+      <div class="animate-pulse rounded-xl bg-muted h-10 w-full"></div>
+      <div class="animate-pulse rounded-xl bg-muted h-10 w-full"></div>
+      <div class="animate-pulse rounded-xl bg-muted h-10 w-full"></div>
+      <div class="animate-pulse rounded-xl bg-muted h-10 w-full"></div>
+      <div class="animate-pulse rounded-xl bg-muted h-10 w-full"></div>
+      <div class="animate-pulse rounded-xl bg-muted h-10 w-full"></div>
+    </div>
+  } @else if (movements().length === 0) {
+    <div class="m3-card">
+      <app-empty-state
+        icon="receipt_long"
+        title="Você ainda não registrou movimentações"
+        description="Registre sua primeira entrada ou saída para acompanhar o caixa, ou importe de uma vez uma planilha com o que já aconteceu."
+        [hasAction]="true"
+      >
+        <div class="flex flex-wrap justify-center gap-2">
+          <button
+            (click)="openCreate('income')"
+            class="inline-flex items-center gap-2 h-10 px-4 rounded-xl text-sm font-medium transition cursor-pointer bg-mint text-primary-foreground hover:brightness-95"
+          >
+            <app-icon name="add" [style]="{ fontSize: '20px' }" /><span
+              >Registrar primeira entrada</span
+            >
+          </button>
+          <button
+            (click)="openCreate('expense')"
+            class="inline-flex items-center gap-2 h-10 px-4 rounded-xl text-sm font-medium transition cursor-pointer border border-border text-foreground hover:bg-muted"
+          >
+            <app-icon name="remove" [style]="{ fontSize: '20px' }" /><span>Registrar saída</span>
+          </button>
+        </div>
+      </app-empty-state>
+    </div>
+  } @else if (filtered().length === 0) {
+    <app-empty-state
+      icon="search_off"
+      title="Nenhuma movimentação encontrada"
+      description="Ajuste os filtros ou tente outro termo de busca."
+    />
+  } @else {
+    <div class="m3-card overflow-hidden" data-tour="tabela">
+      @if (escondeFuturos()) {
+        <div
+          class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-border bg-muted/30 text-[12.5px]"
+          data-testid="faixa-futuros"
+        >
+          <span class="inline-flex items-center gap-1.5 text-muted-foreground">
+            <app-icon name="event_upcoming" [style]="{ fontSize: '16px' }" />
+            {{ futuros().length }}
+            {{ futuros().length === 1 ? 'lançamento futuro' : 'lançamentos futuros' }}
+            @if (proximoFuturo(); as p) {
+              <span>· o próximo em {{ fmtShort(p.date) }}</span>
+            }
+          </span>
+          <button
+            type="button"
+            (click)="alternarFuturos()"
+            class="h-7 px-2.5 rounded-lg font-semibold text-ocean hover:bg-muted cursor-pointer"
+            [attr.aria-expanded]="mostrarFuturos()"
+            data-testid="alternar-futuros"
+          >
+            {{ mostrarFuturos() ? 'Esconder futuros' : 'Mostrar futuros' }}
+          </button>
+        </div>
+      }
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead class="max-sm:hidden">
+            <tr
+              class="border-b border-border text-[12px] text-muted-foreground uppercase tracking-wide"
+            >
+              <th class="text-left px-4 py-3 font-medium">Data</th>
+              <th class="text-left px-4 py-3 font-medium">Título / Categoria</th>
+              <th class="text-left px-4 py-3 font-medium hidden md:table-cell">Conta</th>
+              <th class="text-right px-4 py-3 font-medium">Valor</th>
+              <th class="text-left px-4 py-3 font-medium hidden sm:table-cell">Status</th>
+              <th class="px-4 py-3"></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (m of visiveis(); track m.id) {
+              @if (m.id === primeiraAteHoje()) {
+                <tr class="bg-mint-soft/40 max-sm:block" data-testid="divisor-hoje">
+                  <td
+                    colspan="6"
+                    class="px-4 py-1.5 text-[11.5px] font-semibold uppercase tracking-wide text-ocean max-sm:block"
+                  >
+                    Hoje · {{ hojeCurto }}
+                  </td>
+                </tr>
+              }
+              <tr
+                class="border-b border-border/50 hover:bg-muted/30 transition group max-sm:grid max-sm:grid-cols-[1fr_auto] max-sm:items-start max-sm:gap-x-3 max-sm:gap-y-1 max-sm:px-4 max-sm:py-3"
+              >
+                <td
+                  class="px-4 py-3 text-muted-foreground whitespace-nowrap max-sm:col-start-1 max-sm:row-start-2 max-sm:p-0 max-sm:pl-[42px] max-sm:text-[12px]"
+                >
+                  {{ fmtShort(m.date) }}
+                </td>
+                <td class="px-4 py-3 max-sm:col-start-1 max-sm:row-start-1 max-sm:p-0">
+                  <button
+                    type="button"
+                    (click)="details.set(m)"
+                    class="flex w-full items-center gap-2.5 text-left cursor-pointer"
+                  >
+                    <div
+                      [class]="
+                        'h-8 w-8 rounded-xl grid place-items-center shrink-0 ' +
+                        (m.type === 'income' ? 'bg-success/10' : 'bg-error/10')
+                      "
+                    >
+                      <app-icon
+                        [name]="m.type === 'income' ? 'trending_up' : 'trending_down'"
+                        [style]="{ fontSize: '16px' }"
+                        [className]="m.type === 'income' ? 'text-success' : 'text-error'"
+                      />
+                    </div>
+                    <div>
+                      <div class="font-medium leading-tight">{{ m.title }}</div>
+                      @if (m.transfer) {
+                        <span
+                          class="inline-flex items-center gap-1 text-[11px] font-semibold text-ocean"
+                          data-testid="chip-transferencia"
+                          ><app-icon
+                            name="swap_horiz"
+                            [style]="{ fontSize: '14px' }"
+                          />Transferência entre contas</span
+                        >
+                      } @else {
+                        <div class="text-[12px] text-muted-foreground">
+                          {{ categoryName(m.categoryId) }}
+                        </div>
+                      }
+                    </div>
+                  </button>
+                </td>
+                <td class="px-4 py-3 text-muted-foreground hidden md:table-cell">
+                  {{ accountName(m.accountId) }}
+                </td>
+                <td
+                  class="px-4 py-3 text-right font-semibold whitespace-nowrap max-sm:col-start-2 max-sm:row-start-1 max-sm:p-0"
+                  [class]="m.type === 'income' ? 'text-success' : 'text-error'"
+                >
+                  {{ m.type === 'income' ? '+' : '-' }}{{ fmtBRL(m.value) }}
+                </td>
+                <td
+                  class="px-4 py-3 hidden sm:table-cell max-sm:block max-sm:col-start-2 max-sm:row-start-2 max-sm:justify-self-end max-sm:p-0"
+                >
+                  <app-chip
+                    [tone]="statusMeta[m.status].tone"
+                    [icon]="statusMeta[m.status].icon"
+                    [label]="statusMeta[m.status].label"
+                  />
+                </td>
+                <td class="px-4 py-3 max-sm:hidden">
+                  <div
+                    class="flex items-center gap-1 justify-end opacity-0 group-hover:opacity-100 transition"
+                  >
+                    @if (!m.transfer && podeAlterar(m)) {
+                      <button
+                        (click)="openEdit(m)"
+                        class="h-7 w-7 rounded-lg grid place-items-center text-muted-foreground hover:bg-muted cursor-pointer"
+                        title="Editar"
+                      >
+                        <app-icon name="edit" [style]="{ fontSize: '15px' }" />
+                      </button>
+                    }
+                    <button
+                      (click)="details.set(m)"
+                      class="h-7 w-7 rounded-lg grid place-items-center text-muted-foreground hover:bg-muted cursor-pointer"
+                      title="Detalhes"
+                    >
+                      <app-icon name="info" [style]="{ fontSize: '15px' }" />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+            @if (visiveis().length === 0) {
+              <tr class="max-sm:block">
+                <td
+                  colspan="6"
+                  class="px-4 py-6 text-center text-[13px] text-muted-foreground max-sm:block"
+                  data-testid="nada-ate-hoje"
+                >
+                  Nada lançado até hoje com esses filtros. Os lançamentos futuros estão acima.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div
+        class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-t border-border text-[12.5px] text-muted-foreground"
+      >
+        <span data-testid="contagem-lista"
+          >Mostrando {{ visiveis().length }} de {{ lista().length }}
+          {{ lista().length === 1 ? 'movimentação' : 'movimentações' }}</span
+        >
+        @if (visiveis().length < lista().length) {
+          <button
+            type="button"
+            (click)="mostrarMais()"
+            class="h-8 px-3 rounded-lg text-[12.5px] font-semibold text-ocean hover:bg-muted cursor-pointer"
+            data-testid="mostrar-mais"
+          >
+            Mostrar mais {{ Math.min(100, lista().length - visiveis().length) }}
+          </button>
+        }
+      </div>
+    </div>
+  }
+</div>
+
+<!-- ─── Movement Modal (create / edit) ─── -->
+@if (creating() || editing()) {
+  <app-modal
+    [title]="
+      editing()
+        ? 'Editar movimentação'
+        : form().type === 'income'
+          ? 'Nova entrada financeira'
+          : 'Nova saída financeira'
+    "
+    [subtitle]="
+      importMode()
+        ? ''
+        : editing()
+          ? 'Altere o que precisar e salve. O histórico registra quem mudou e quando.'
+          : form().type === 'income'
+            ? 'Registre uma venda, recebimento ou crédito na sua operação.'
+            : 'Registre uma compra, despesa ou pagamento.'
+    "
+    size="lg"
+    [dirty]="!importMode() && formDirty"
+    (closed)="closeModal()"
+  >
+    @if (!editing()) {
+      <div class="flex items-center justify-between gap-3 mb-4">
+        <span class="text-[12px] text-muted-foreground">
+          {{
+            importMode()
+              ? 'Selecione um arquivo preenchido com o modelo.'
+              : 'Preencha os campos abaixo ou importe várias de uma vez.'
+          }}
+        </span>
+        <button
+          type="button"
+          (click)="toggleImportMode()"
+          class="text-[12.5px] font-semibold text-ocean underline underline-offset-2 shrink-0 cursor-pointer py-2 -my-2"
+        >
+          {{ importMode() ? 'Cadastro manual' : 'Importar em massa' }}
+        </button>
+      </div>
+    }
+
+    @if (importMode() && !editing()) {
+      <div class="space-y-4">
+        <div
+          (dragover)="onImportDragOver($event)"
+          (dragleave)="onImportDragLeave()"
+          (drop)="onImportDrop($event)"
+          [class]="
+            'rounded-2xl border-2 border-dashed p-8 text-center transition ' +
+            (importDragOver() ? 'border-mint bg-mint-soft/40' : 'border-border')
+          "
+        >
+          @if (importFile(); as f) {
+            <div class="flex items-center justify-center gap-3">
+              <app-icon name="description" className="text-ocean" [style]="{ fontSize: '28px' }" />
+              <div class="text-left">
+                <div class="text-sm font-medium">{{ f.name }}</div>
+                <div class="text-[12px] text-muted-foreground">
+                  {{ (f.size / 1024).toFixed(0) }} KB
+                </div>
+              </div>
+              <button
+                type="button"
+                (click)="removeImportFile()"
+                class="h-7 w-7 rounded-lg grid place-items-center text-muted-foreground hover:bg-muted cursor-pointer"
+                title="Remover"
+              >
+                <app-icon name="close" [style]="{ fontSize: '16px' }" />
+              </button>
+            </div>
+          } @else {
+            <app-icon
+              name="upload_file"
+              className="text-muted-foreground"
+              [style]="{ fontSize: '32px' }"
+            />
+            <p class="mt-2 text-sm font-medium">Arraste o arquivo aqui</p>
+            <p class="text-[12px] text-muted-foreground mt-1">
+              ou clique para selecionar uma planilha .xlsx ou .csv (o modelo ajuda, mas outras
+              planilhas também funcionam)
+            </p>
+            <label class="mt-3 inline-block">
+              <input
+                type="file"
+                accept=".xlsx,.csv,.txt"
+                class="hidden"
+                (change)="onImportFilePicked($event)"
+              />
+              <span
+                class="inline-flex items-center gap-2 h-9 px-4 rounded-xl border border-border bg-card text-sm font-medium hover:bg-muted cursor-pointer"
+                >Selecionar arquivo</span
+              >
+            </label>
+          }
+        </div>
+        <button
+          type="button"
+          (click)="downloadTemplate()"
+          class="inline-flex items-center gap-2 text-[12.5px] font-semibold text-ocean cursor-pointer py-2 -my-2"
+        >
+          <app-icon name="download" [style]="{ fontSize: '16px' }" />Baixar modelo em branco
+        </button>
+      </div>
+    } @else {
+      <div class="space-y-5">
+        <!-- Tipo -->
+        @if (!editing()) {
+          <div class="grid grid-cols-2 gap-4" data-tour="mov-tipo">
+            @for (t of tipoOpts; track t.value) {
+              <button
+                type="button"
+                (click)="setType(t.value)"
+                [class]="
+                  'flex items-center gap-2.5 p-3.5 rounded-xl border text-left transition cursor-pointer ' +
+                  (form().type === t.value
+                    ? t.value === 'income'
+                      ? 'border-success bg-mint-soft'
+                      : 'border-error bg-error/10'
+                    : 'border-border bg-card hover:bg-muted')
+                "
+              >
+                <app-icon
+                  [name]="t.icon"
+                  [style]="{ fontSize: '22px' }"
+                  [className]="t.value === 'income' ? 'text-success' : 'text-error'"
+                />
+                <div class="min-w-0">
+                  <div class="text-[14px] font-semibold">{{ t.label }}</div>
+                  <div class="text-[11px] text-muted-foreground sm:truncate">{{ t.desc }}</div>
+                </div>
+                @if (form().type === t.value) {
+                  <app-icon
+                    name="check_circle"
+                    [style]="{ fontSize: '18px' }"
+                    className="ml-auto text-mint"
+                  />
+                }
+              </button>
+            }
+          </div>
+        }
+
+        <!-- Título -->
+        <label class="block" data-tour="mov-titulo">
+          <span class="text-[13px] font-medium block mb-1.5">Título</span>
+          <input
+            [value]="form().title"
+            (input)="setFormField('title', $any($event.target).value.slice(0, TITLE_MAX))"
+            type="text"
+            [maxLength]="TITLE_MAX"
+            [placeholder]="
+              form().type === 'income' ? 'Ex.: Venda almoço sábado' : 'Ex.: Pedido iFood noite'
+            "
+            class="w-full h-12 rounded-xl border border-border bg-card px-3.5 text-sm outline-none focus:ring-2 focus:ring-mint/40 focus:border-mint transition placeholder:text-muted-foreground"
+          />
+          @if (titleError) {
+            <p class="text-error text-[12px] mt-1">{{ titleError }}</p>
+          } @else {
+            <p class="text-muted-foreground text-[12px] mt-1">
+              {{ form().title.trim().length }}/{{ TITLE_MAX }} caracteres · identificação principal
+              da movimentação
+            </p>
+          }
+        </label>
+
+        <!-- Pratos vendidos (só entradas) -->
+        @if (form().type === 'income') {
+          <div class="space-y-2" data-testid="pratos-venda" data-tour="mov-pratos">
+            <span class="text-[13px] font-medium block"
+              >Pratos vendidos <span class="text-muted-foreground">(opcional)</span></span
+            >
+            @if (dishOptions().length > 0) {
+              <select
+                (change)="addDish($any($event.target).value); $any($event.target).value = ''"
+                aria-label="Adicionar prato"
+                class="w-full h-12 rounded-xl border border-border bg-card px-3.5 text-sm outline-none focus:ring-2 focus:ring-mint/40 focus:border-mint transition cursor-pointer"
+              >
+                <option value="">Adicionar prato…</option>
+                @for (p of dishOptions(); track p.id) {
+                  <option [value]="p.id">{{ p.name }}</option>
+                }
+              </select>
+            } @else {
+              <p class="text-[12px] text-muted-foreground">
+                Cadastre os pratos em Previsões &gt; Meu cardápio para escolher aqui o que foi
+                vendido.
+              </p>
+            }
+            @for (it of form().items; track it.menuItemId) {
+              <div
+                class="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2"
+                data-testid="prato-linha"
+              >
+                <span class="min-w-0 flex-1 truncate text-[13px] font-medium" [title]="it.name">{{
+                  it.name
+                }}</span>
+                <span
+                  class="shrink-0 text-[12px] tabular-nums text-muted-foreground"
+                  data-testid="prato-subtotal"
+                  >{{ fmtBRL(it.qty * it.unitPrice) }}</span
+                >
+                <button
+                  type="button"
+                  (click)="setDishQty(it.menuItemId, it.qty - 1)"
+                  [disabled]="it.qty <= 1"
+                  [attr.aria-label]="'Diminuir quantidade de ' + it.name"
+                  class="h-8 w-8 rounded-lg border border-border text-[16px] cursor-pointer disabled:opacity-40"
+                >
+                  −
+                </button>
+                <span class="w-7 text-center text-[13px] font-semibold tabular-nums">{{
+                  it.qty
+                }}</span>
+                <button
+                  type="button"
+                  (click)="setDishQty(it.menuItemId, it.qty + 1)"
+                  [disabled]="it.qty >= 99"
+                  [attr.aria-label]="'Aumentar quantidade de ' + it.name"
+                  class="h-8 w-8 rounded-lg border border-border text-[16px] cursor-pointer disabled:opacity-40"
+                >
+                  +
+                </button>
+                <button
+                  type="button"
+                  (click)="removeDish(it.menuItemId)"
+                  [attr.aria-label]="'Remover ' + it.name"
+                  class="h-8 w-8 rounded-lg text-muted-foreground hover:bg-muted cursor-pointer"
+                >
+                  <app-icon name="close" [style]="{ fontSize: '18px' }" />
+                </button>
+              </div>
+            }
+          </div>
+        }
+
+        <!-- Valor + Data -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <label class="block" data-tour="mov-valor">
+            <span class="text-[13px] font-medium block mb-1.5">Valor bruto</span>
+            <div class="relative">
+              <span
+                class="absolute left-3.5 top-1/2 -translate-y-1/2 text-[13px] font-semibold text-muted-foreground"
+                >R$</span
+              >
+              <input
+                appMoneyInput
+                [value]="form().value"
+                (input)="onValueInput($any($event.target).value)"
+                type="text"
+                inputmode="decimal"
+                placeholder="0,00"
+                class="w-full h-12 rounded-xl border border-border bg-card pl-10 pr-3.5 text-[16px] font-semibold tabular-nums outline-none focus:ring-2 focus:ring-mint/40 focus:border-mint transition placeholder:text-muted-foreground"
+              />
+            </div>
+            @if (amountError) {
+              <p class="text-error text-[12px] mt-1">{{ amountError }}</p>
+            } @else if (form().type === 'income' && form().items.length > 0) {
+              <p class="text-muted-foreground text-[12px] mt-1" data-testid="valor-soma-pratos">
+                @if (dishValueDiff() === 0) {
+                  Soma dos pratos. Você pode alterar (ex.: desconto).
+                } @else {
+                  Soma dos pratos: {{ fmtBRL(dishTotal()) }} ({{
+                    dishValueDiff() < 0
+                      ? fmtBRL(-dishValueDiff()) + ' a menos'
+                      : fmtBRL(dishValueDiff()) + ' a mais'
+                  }}).
+                  <button
+                    type="button"
+                    (click)="useDishTotal()"
+                    class="font-semibold text-ocean underline underline-offset-2 cursor-pointer"
+                    data-testid="usar-soma-pratos"
+                  >
+                    Usar a soma dos pratos
+                  </button>
+                }
+              </p>
+            } @else {
+              <p class="text-muted-foreground text-[12px] mt-1">
+                Digite os centavos depois da vírgula (ex.: 1.234,50).
+              </p>
+            }
+          </label>
+          <label class="block" data-tour="mov-data">
+            <span class="text-[13px] font-medium block mb-1.5">Data da movimentação</span>
+            <input
+              [value]="form().date"
+              (input)="setFormField('date', $any($event.target).value)"
+              type="date"
+              class="w-full h-12 rounded-xl border border-border bg-card px-3.5 text-sm outline-none focus:ring-2 focus:ring-mint/40 focus:border-mint transition"
+            />
+            @if (dateError) {
+              <p class="text-error text-[12px] mt-1">{{ dateError }}</p>
+            }
+          </label>
+        </div>
+
+        <!-- Categoria + Conta -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <label class="block" data-tour="mov-categoria">
+            <span class="text-[13px] font-medium block mb-1.5">Categoria</span>
+            <select
+              [value]="form().categoryId ?? ''"
+              (change)="
+                setFormField(
+                  'categoryId',
+                  $any($event.target).value ? $any($event.target).value : null
+                )
+              "
+              class="w-full h-12 rounded-xl border border-border bg-card px-3.5 text-sm outline-none focus:ring-2 focus:ring-mint/40 focus:border-mint transition cursor-pointer"
+            >
+              <option value="">Selecione…</option>
+              @for (c of categories(); track c.id) {
+                <option [value]="c.id" [selected]="form().categoryId === c.id">{{ c.name }}</option>
+              }
+            </select>
+            <p class="text-muted-foreground text-[12px] mt-1">
+              {{
+                form().type === 'income'
+                  ? 'Receita: de onde vem o dinheiro.'
+                  : 'Despesa: para onde vai o dinheiro.'
+              }}
+            </p>
+          </label>
+          <label class="block" data-tour="mov-conta">
+            <span class="text-[13px] font-medium block mb-1.5">Conta financeira</span>
+            <select
+              [value]="form().accountId ?? ''"
+              (change)="
+                setFormField(
+                  'accountId',
+                  $any($event.target).value ? $any($event.target).value : null
+                )
+              "
+              class="w-full h-12 rounded-xl border border-border bg-card px-3.5 text-sm outline-none focus:ring-2 focus:ring-mint/40 focus:border-mint transition cursor-pointer"
+            >
+              <option value="">Selecione…</option>
+              @for (a of accounts(); track a.id) {
+                <option [value]="a.id" [selected]="form().accountId === a.id">{{ a.name }}</option>
+              }
+            </select>
+            <p class="text-muted-foreground text-[12px] mt-1">
+              {{
+                isPlatformAccount
+                  ? 'Plataformas calculam taxa e prazo automaticamente.'
+                  : 'Conta ativa onde a movimentação acontece.'
+              }}
+            </p>
+          </label>
+        </div>
+
+        <!-- Forma de pagamento -->
+        <div data-tour="mov-forma">
+          <div class="text-[12px] font-semibold text-foreground/80 mb-1.5">Forma de pagamento</div>
+          <div class="flex gap-2 flex-wrap">
+            @for (pm of paymentMethods; track pm) {
+              <button
+                type="button"
+                (click)="setFormField('paymentMethod', pm)"
+                [attr.aria-pressed]="form().paymentMethod === pm"
+                [class]="
+                  'inline-flex items-center gap-2 h-10 px-3.5 rounded-full border text-[13px] font-semibold transition cursor-pointer ' +
+                  (form().paymentMethod === pm
+                    ? 'border-mint bg-mint-soft text-ocean'
+                    : 'border-border bg-card hover:bg-muted text-foreground/80')
+                "
+              >
+                <app-icon [name]="paymentIcons[pm] ?? 'payments'" [style]="{ fontSize: '16px' }" />
+                {{ pm }}
+              </button>
+            }
+          </div>
+        </div>
+
+        <!-- Cálculo automático da plataforma -->
+        @if (isPlatformAccount && form().type === 'income' && (parseFloat(form().value) || 0) > 0) {
+          <div class="p-4 rounded-2xl border border-ocean/30 bg-ocean-soft">
+            <div class="flex items-center gap-2 text-ocean">
+              <app-icon name="auto_awesome" [style]="{ fontSize: '18px' }" />
+              <div class="text-[13px] font-semibold">Cálculo automático da plataforma</div>
+            </div>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mt-3">
+              <div class="p-3 rounded-xl bg-card border border-border min-w-0">
+                <div class="text-[11px] text-muted-foreground font-medium truncate">
+                  Valor bruto
+                </div>
+                <div class="text-[15px] font-bold tabular-nums truncate">
+                  {{ fmtBRL(parseFloat(form().value) || 0) }}
+                </div>
+              </div>
+              <div class="p-3 rounded-xl bg-card border border-border min-w-0">
+                <div class="text-[11px] text-muted-foreground font-medium truncate">
+                  Taxa ({{ platformRate }}%)
+                </div>
+                <div class="text-[15px] font-bold tabular-nums truncate text-warning">
+                  − {{ fmtBRL(platformFee) }}
+                </div>
+              </div>
+              <div class="p-3 rounded-xl bg-card border border-border min-w-0">
+                <div class="text-[11px] text-muted-foreground font-medium truncate">
+                  Valor líquido
+                </div>
+                <div class="text-[15px] font-bold tabular-nums truncate text-success">
+                  {{ fmtBRL(netValue) }}
+                </div>
+              </div>
+              <div class="p-3 rounded-xl bg-card border border-border min-w-0">
+                <div class="text-[11px] text-muted-foreground font-medium truncate">
+                  Previsão de repasse
+                </div>
+                <div class="text-[15px] font-bold tabular-nums truncate text-ocean">
+                  {{ settlementDate ? fmtShort(settlementDate) : '—' }}
+                </div>
+              </div>
+            </div>
+            @if (settlementText) {
+              <div class="text-[11px] text-muted-foreground mt-2">
+                O valor líquido é o que efetivamente entra na sua conta no repasse da plataforma ({{
+                  settlementText
+                }}).
+              </div>
+            }
+          </div>
+        }
+
+        <!-- Status -->
+        <div data-tour="mov-status">
+          <div class="text-[12px] font-semibold text-foreground/80 mb-1.5">Status</div>
+          <div class="grid grid-cols-3 gap-2">
+            @for (st of statusCards; track st.value) {
+              <button
+                type="button"
+                (click)="setFormField('status', st.value)"
+                [attr.aria-pressed]="form().status === st.value"
+                [class]="
+                  'flex items-center gap-2 p-3 rounded-xl border text-left transition cursor-pointer ' +
+                  (form().status === st.value
+                    ? 'border-mint bg-mint-soft'
+                    : 'border-border bg-card hover:bg-muted')
+                "
+              >
+                <app-icon [name]="st.icon" [style]="{ fontSize: '18px' }" />
+                <div class="min-w-0">
+                  <div class="text-[13px] font-semibold">{{ st.label }}</div>
+                  <div class="text-[11px] text-muted-foreground sm:truncate">{{ st.impact }}</div>
+                </div>
+              </button>
+            }
+          </div>
+        </div>
+
+        <!-- Canal, hora da venda e número de vendas (S3.4): só em entrada -->
+        @if (form().type === 'income') {
+          <!-- 4 colunas: o Canal ocupa 2 e cai na mesma divisão das outras linhas; o subgrid alinha os 3 campos
+               mesmo quando um rótulo quebra em duas linhas. -->
+          <div
+            class="grid grid-cols-1 md:grid-cols-4 md:grid-rows-[auto_auto_auto] gap-x-4 gap-y-4 md:gap-y-0"
+            data-tour="mov-venda"
+          >
+            <label class="block md:col-span-2 md:row-span-3 md:grid md:grid-rows-subgrid">
+              <span class="text-[13px] font-medium block mb-1.5">Canal</span>
+              <select
+                data-testid="campo-canal"
+                (change)="setFormField('channel', $any($event.target).value)"
+                class="w-full h-12 rounded-xl border border-border bg-card px-3.5 text-sm outline-none focus:ring-2 focus:ring-mint/40 focus:border-mint transition cursor-pointer"
+              >
+                <option value="" [selected]="form().channel === ''">Automático</option>
+                @for (c of channelOptions; track c.value) {
+                  <option [value]="c.value" [selected]="form().channel === c.value">
+                    {{ c.label }}
+                  </option>
+                }
+              </select>
+              <p class="text-muted-foreground text-[12px] mt-1">{{ channelHint }}</p>
+            </label>
+            <label class="block min-w-0 md:row-span-3 md:grid md:grid-rows-subgrid">
+              <span class="text-[13px] font-medium block mb-1.5"
+                >Hora da venda <span class="text-muted-foreground">(opcional)</span></span
+              >
+              <input
+                data-testid="campo-hora"
+                type="time"
+                [value]="form().saleTime"
+                (input)="setFormField('saleTime', $any($event.target).value)"
+                class="w-full h-12 rounded-xl border border-border bg-card px-3.5 text-sm outline-none focus:ring-2 focus:ring-mint/40 focus:border-mint transition"
+              />
+              @if (saleTimeError) {
+                <p class="text-error text-[12px] mt-1">{{ saleTimeError }}</p>
+              } @else {
+                <p class="text-muted-foreground text-[12px] mt-1">
+                  Mostra em que horário você mais vende.
+                </p>
+              }
+            </label>
+            <label class="block min-w-0 md:row-span-3 md:grid md:grid-rows-subgrid">
+              <span class="text-[13px] font-medium block mb-1.5"
+                >Quantas vendas <span class="text-muted-foreground">(opcional)</span></span
+              >
+              <input
+                data-testid="campo-qtd-vendas"
+                type="number"
+                inputmode="numeric"
+                min="1"
+                step="1"
+                placeholder="1"
+                [value]="form().salesCount"
+                (input)="setFormField('salesCount', $any($event.target).value)"
+                class="w-full h-12 rounded-xl border border-border bg-card px-3.5 text-sm outline-none focus:ring-2 focus:ring-mint/40 focus:border-mint transition tabular-nums placeholder:text-muted-foreground"
+              />
+              @if (salesCountError) {
+                <p class="text-error text-[12px] mt-1">{{ salesCountError }}</p>
+              } @else {
+                <p class="text-muted-foreground text-[12px] mt-1">
+                  No fechamento do dia, quantas vendas ele soma. Serve para o ticket médio.
+                </p>
+              }
+            </label>
+          </div>
+        }
+
+        <!-- Observações -->
+        <label class="block" data-tour="mov-obs">
+          <span class="text-[13px] font-medium block mb-1.5"
+            >Observações <span class="text-muted-foreground">(opcional)</span></span
+          >
+          <textarea
+            [value]="form().notes"
+            (input)="setFormField('notes', $any($event.target).value)"
+            rows="3"
+            placeholder="Adicione detalhes adicionais…"
+            class="w-full rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-mint/40 focus:border-mint transition resize-none placeholder:text-muted-foreground"
+          ></textarea>
+          <p class="text-muted-foreground text-[12px] mt-1">
+            Anotações internas, número do pedido, etc.
+          </p>
+        </label>
+      </div>
+    }
+
+    <ng-container ngProjectAs="[slot=footer]">
+      <div class="w-full min-w-0 space-y-2">
+        @if (!importMode() && missingFields.length > 0) {
+          <p class="text-[12px] text-muted-foreground" data-testid="falta-preencher">
+            Falta preencher: {{ missingFields.join(', ') }}.
+          </p>
+        }
+        <div
+          class="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 w-full"
+        >
+          @if (!importMode() && !editing()) {
+            <div>
+              <button
+                type="button"
+                (click)="downloadTemplate()"
+                class="h-10 px-4 w-full sm:w-auto justify-center rounded-xl border-2 border-mint bg-card text-mint text-sm font-medium hover:bg-mint-soft transition cursor-pointer flex items-center gap-2"
+              >
+                <app-icon name="download" [style]="{ fontSize: '16px' }" />Baixar modelo
+              </button>
+            </div>
+          }
+          <div
+            class="flex gap-3 sm:ml-auto [&>button]:flex-1 sm:[&>button]:flex-none [&>button]:whitespace-nowrap"
+          >
+            <button
+              type="button"
+              (click)="closeModal()"
+              class="h-10 px-4 rounded-xl border border-border text-sm font-medium hover:bg-muted transition cursor-pointer"
+            >
+              Cancelar
+            </button>
+            @if (importMode() && !editing()) {
+              <button
+                type="button"
+                (click)="submitImport()"
+                [disabled]="!importFile() || importing()"
+                class="h-10 px-5 rounded-xl bg-mint text-primary-foreground text-sm font-semibold hover:brightness-95 disabled:opacity-50 transition cursor-pointer"
+              >
+                {{ importing() ? 'Enviando…' : 'Importar' }}
+              </button>
+            } @else {
+              <button
+                type="button"
+                (click)="save()"
+                [disabled]="!formValid"
+                data-tour="mov-registrar"
+                class="h-10 px-5 rounded-xl bg-mint text-primary-foreground text-sm font-semibold hover:brightness-95 disabled:opacity-50 transition cursor-pointer"
+              >
+                {{ editing() ? 'Salvar alterações' : 'Registrar movimentação' }}
+              </button>
+            }
+          </div>
+        </div>
+      </div>
+    </ng-container>
+  </app-modal>
+}
+
+<!-- ─── Duplicate warning modal ─── -->
+@if (duplicate() && pendingForm(); as pf) {
+  <app-modal
+    title="Possível duplicata detectada"
+    subtitle="Já existe uma movimentação parecida nos últimos 2 minutos (mesma conta, título, valor e data)."
+    (closed)="closeModal()"
+  >
+    <div class="space-y-4 text-[13px]">
+      <div class="p-4 rounded-xl border border-warning/40 bg-warning/10 space-y-1">
+        <div class="font-semibold">{{ pf.title }}</div>
+        <div class="text-muted-foreground">
+          {{ fmtShort(pf.date) }} · {{ fmtBRL(parseFloat(pf.value) || 0) }}
+        </div>
+      </div>
+      <p class="text-muted-foreground">Deseja registrar mesmo assim ou cancelar?</p>
+    </div>
+    <ng-container ngProjectAs="[slot=footer]">
+      <div class="flex justify-end gap-3">
+        <button
+          type="button"
+          (click)="closeModal()"
+          class="h-10 px-4 rounded-xl border border-border text-sm font-medium hover:bg-muted cursor-pointer"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          (click)="saveForced()"
+          class="h-10 px-5 rounded-xl bg-warning text-white text-sm font-semibold hover:brightness-95 cursor-pointer"
+        >
+          Registrar mesmo assim
+        </button>
+      </div>
+    </ng-container>
+  </app-modal>
+}
+
+<!-- ─── Details modal ─── -->
+@if (details()) {
+  <app-modal
+    title="Detalhes da movimentação"
+    [subtitle]="details()!.title"
+    size="lg"
+    (closed)="details.set(null)"
+  >
+    <div class="space-y-5 text-[13px]">
+      <!-- Meta grid -->
+      <div class="grid grid-cols-2 gap-3">
+        <div class="p-3 rounded-xl bg-muted/60">
+          <span class="text-muted-foreground block mb-0.5">Tipo</span>
+          <span
+            [class]="
+              'font-semibold ' + (details()!.type === 'income' ? 'text-success' : 'text-error')
+            "
+            >{{ details()!.type === 'income' ? 'Receita' : 'Despesa' }}</span
+          >
+        </div>
+        <div class="p-3 rounded-xl bg-muted/60">
+          <span class="text-muted-foreground block mb-0.5">Valor</span>
+          <span class="font-semibold">{{ fmtBRL(details()!.value) }}</span>
+        </div>
+        <div class="p-3 rounded-xl bg-muted/60">
+          <span class="text-muted-foreground block mb-0.5">Data</span>
+          <span class="font-medium">{{ fmtShort(details()!.date) }}</span>
+        </div>
+        <div class="p-3 rounded-xl bg-muted/60">
+          <span class="text-muted-foreground block mb-0.5">Status</span>
+          <app-chip
+            [tone]="statusMeta[details()!.status].tone"
+            [icon]="statusMeta[details()!.status].icon"
+            [label]="statusMeta[details()!.status].label"
+          />
+        </div>
+        <div class="p-3 rounded-xl bg-muted/60">
+          <span class="text-muted-foreground block mb-0.5">Conta</span>
+          <span class="font-medium">{{ accountName(details()!.accountId) }}</span>
+        </div>
+        <div class="p-3 rounded-xl bg-muted/60">
+          <span class="text-muted-foreground block mb-0.5">Categoria</span>
+          <span class="font-medium">{{ categoryName(details()!.categoryId) }}</span>
+        </div>
+        @if (details()!.paymentMethod) {
+          <div class="p-3 rounded-xl bg-muted/60 col-span-2">
+            <span class="text-muted-foreground block mb-0.5">Forma de pagamento</span>
+            <span class="font-medium">{{ details()!.paymentMethod }}</span>
+          </div>
+        }
+        @if (details()!.channel) {
+          <div class="p-3 rounded-xl bg-muted/60" data-testid="detalhe-canal">
+            <span class="text-muted-foreground block mb-0.5">Canal</span>
+            <span class="font-medium">{{ channelLabel[details()!.channel!] }}</span>
+          </div>
+        }
+        @if (details()!.saleTime) {
+          <div class="p-3 rounded-xl bg-muted/60" data-testid="detalhe-hora">
+            <span class="text-muted-foreground block mb-0.5">Hora da venda</span>
+            <span class="font-medium tabular-nums">{{ details()!.saleTime }}</span>
+          </div>
+        }
+        @if (details()!.salesCount) {
+          <div class="p-3 rounded-xl bg-muted/60" data-testid="detalhe-qtd-vendas">
+            <span class="text-muted-foreground block mb-0.5">Vendas no lançamento</span>
+            <span class="font-medium tabular-nums">{{ details()!.salesCount }}</span>
+          </div>
+        }
+        <!-- Problemas 23/11 (item 12): os pratos da venda, sem precisar abrir "Editar". -->
+        @if (details()!.items?.length) {
+          <div class="p-3 rounded-xl bg-muted/60 col-span-2" data-testid="detalhe-pratos">
+            <span class="text-muted-foreground block mb-1.5"
+              >Pratos ({{ details()!.items!.length }})</span
+            >
+            <ul class="space-y-1">
+              @for (it of details()!.items!; track $index) {
+                <li class="flex items-baseline justify-between gap-3">
+                  <span class="font-medium min-w-0 break-words">{{ it.qty }} × {{ it.name }}</span>
+                  <span class="tabular-nums whitespace-nowrap text-muted-foreground"
+                    >{{ fmtBRL(it.unitPrice) }} · {{ fmtBRL(it.qty * it.unitPrice) }}</span
+                  >
+                </li>
+              }
+            </ul>
+          </div>
+        }
+        @if (details()!.notes) {
+          <div class="p-3 rounded-xl bg-muted/60 col-span-2">
+            <span class="text-muted-foreground block mb-0.5">Observações</span>
+            <span class="font-medium">{{ details()!.notes }}</span>
+          </div>
+        }
+      </div>
+
+      <!-- Quick status change (sem ação para o perfil, o título não fica sobrando vazio) -->
+      @if (statusActions(details()!).length > 0) {
+        <div>
+          <div class="font-semibold mb-2">Alterar status</div>
+          <div class="flex flex-wrap gap-2">
+            @for (action of statusActions(details()!); track action.status) {
+              <button
+                type="button"
+                (click)="changeStatus(details()!, action.status)"
+                class="flex items-center gap-1.5 h-9 px-3 rounded-xl border border-border bg-card text-[12px] font-medium hover:bg-muted transition cursor-pointer"
+              >
+                <app-icon [name]="action.icon" [style]="{ fontSize: '15px' }" />{{ action.label }}
+              </button>
+            }
+          </div>
+        </div>
+      }
+
+      <!-- Meta -->
+      <div class="text-[12px] text-muted-foreground border-t border-border pt-3 space-y-0.5">
+        <div>Criado: {{ fmtDate(details()!.createdAt) }} por {{ details()!.createdBy }}</div>
+        <div>Atualizado: {{ fmtDate(details()!.updatedAt) }} por {{ details()!.updatedBy }}</div>
+      </div>
+    </div>
+
+    <ng-container ngProjectAs="[slot=footer]">
+      <div class="flex justify-end gap-3">
+        @if (podeAlterar(details()!)) {
+          <button
+            type="button"
+            (click)="openEdit(details()!); details.set(null)"
+            class="h-10 px-4 rounded-xl border border-border text-sm font-medium hover:bg-muted cursor-pointer flex items-center gap-2"
+          >
+            <app-icon name="edit" [style]="{ fontSize: '16px' }" />Editar
+          </button>
+        }
+        <button
+          type="button"
+          (click)="details.set(null)"
+          class="h-10 px-5 rounded-xl bg-mint text-primary-foreground text-sm font-semibold hover:brightness-95 cursor-pointer"
+        >
+          Fechar
+        </button>
+      </div>
+    </ng-container>
+  </app-modal>
+}
+
+<!-- ─── Import preview modal ─── -->
+@if (importPreviewOpen()) {
+  <app-modal
+    title="Confirmar importação"
+    [subtitle]="importFileName()"
+    size="xl"
+    (closed)="closeImportPreview()"
+  >
+    <div class="h-full min-h-0 flex flex-col gap-3">
+      <div class="shrink-0 flex flex-wrap items-center gap-2 text-[13px]">
+        <app-chip tone="mint" icon="check_circle"
+          >{{ importIncludedCount() }} serão importadas</app-chip
+        >
+        @if (importExcludedCount() > 0) {
+          <app-chip tone="warning" icon="visibility_off"
+            >{{ importExcludedCount() }} de fora</app-chip
+          >
+        }
+        @if (importDuplicateCount() > 0) {
+          <app-chip tone="warning" icon="content_copy"
+            >{{ importDuplicateCount() }} parecem já lançadas (desmarcadas)</app-chip
+          >
+        }
+        <span class="text-muted-foreground">de {{ importRows().length }} linhas no total</span>
+        <span class="text-muted-foreground ml-auto"
+          >Desmarque ou edite uma linha pra ajustar sem mexer na planilha.</span
+        >
+      </div>
+
+      @if (importDishRowCount() > 0 || importUnmatched().length > 0) {
+        <div
+          class="shrink-0 rounded-xl border border-border bg-muted/40 p-3 space-y-2"
+          data-testid="pratos-importacao"
+        >
+          <p class="text-[12.5px] font-medium">
+            Pratos lidos das Observações:
+            <span class="font-semibold">{{ importDishRowCount() }}</span>
+            {{ importDishRowCount() === 1 ? 'linha reconhecida' : 'linhas reconhecidas' }}
+            @if (importUnmatched().length > 0) {
+              · <span class="text-warning font-semibold">{{ importUnmatched().length }}</span>
+              {{
+                importUnmatched().length === 1 ? 'item não reconhecido' : 'itens não reconhecidos'
+              }}
+            }
+          </p>
+          @for (u of importUnmatched(); track u.key) {
+            <div
+              class="flex flex-wrap items-center gap-2 rounded-lg bg-card border border-border px-3 py-2"
+              data-testid="item-nao-reconhecido"
+            >
+              <span class="min-w-0 flex-1 text-[13px]" [title]="u.text">
+                <span class="font-medium">{{ u.text }}</span>
+                <span class="text-muted-foreground">
+                  · em {{ u.rows }} {{ u.rows === 1 ? 'linha' : 'linhas' }}</span
+                >
+                @if (u.suggestion) {
+                  <span class="text-muted-foreground"> · parecido com {{ u.suggestion.name }}</span>
+                }
+              </span>
+              <select
+                (change)="resolveUnmatched(u.key, $any($event.target).value)"
+                [attr.aria-label]="'O que é ' + u.text"
+                class="h-9 rounded-lg border border-border bg-card px-2 text-[12.5px] cursor-pointer"
+              >
+                <option value="">Escolher prato…</option>
+                @for (d of dishOptions(); track d.id) {
+                  <option [value]="d.id">
+                    {{ d.name }}
+                  </option>
+                }
+                <option value="ignore">Ignorar este texto</option>
+              </select>
+            </div>
+          }
+          @if (importUnmatched().length > 0) {
+            <p class="text-[11.5px] text-muted-foreground">
+              Itens sem prato escolhido entram na venda sem esse prato (não contam no ranking). A
+              escolha vale só para esta importação: na próxima planilha o Mintly pergunta de novo.
+            </p>
+          }
+        </div>
+      }
+
+      @if (
+        blankCount('type') +
+          blankCount('categoryName') +
+          blankCount('accountName') +
+          blankCount('paymentMethod') +
+          blankCount('status') >
+        0
+      ) {
+        <div class="shrink-0 rounded-xl border border-border bg-muted/40 p-3">
+          <p class="text-[12.5px] font-medium">
+            Faltou algo na planilha? Preencha de uma vez as linhas em branco:
+          </p>
+          <div class="mt-2 flex flex-wrap gap-2">
+            @if (blankCount('type') > 0) {
+              <select
+                (change)="
+                  fillBlank('type', $any($event.target).value); $any($event.target).value = ''
+                "
+                class="h-8 rounded-lg border border-border bg-card px-2 text-[12px] cursor-pointer"
+              >
+                <option value="">Tipo ({{ blankCount('type') }})…</option>
+                <option value="income">Receita</option>
+                <option value="expense">Despesa</option>
+              </select>
+            }
+            @if (blankCount('categoryName') > 0) {
+              <select
+                (change)="
+                  fillBlank('categoryName', $any($event.target).value);
+                  $any($event.target).value = ''
+                "
+                class="h-8 rounded-lg border border-border bg-card px-2 text-[12px] cursor-pointer"
+              >
+                <option value="">Categoria ({{ blankCount('categoryName') }})…</option>
+                @for (c of allActiveCategories(); track c.id) {
+                  <option [value]="c.name">{{ c.name }}</option>
+                }
+              </select>
+            }
+            @if (blankCount('accountName') > 0) {
+              <select
+                (change)="
+                  fillBlank('accountName', $any($event.target).value);
+                  $any($event.target).value = ''
+                "
+                class="h-8 rounded-lg border border-border bg-card px-2 text-[12px] cursor-pointer"
+              >
+                <option value="">Conta ({{ blankCount('accountName') }})…</option>
+                @for (a of accounts(); track a.id) {
+                  <option [value]="a.name">{{ a.name }}</option>
+                }
+              </select>
+            }
+            @if (blankCount('paymentMethod') > 0) {
+              <select
+                (change)="
+                  fillBlank('paymentMethod', $any($event.target).value);
+                  $any($event.target).value = ''
+                "
+                class="h-8 rounded-lg border border-border bg-card px-2 text-[12px] cursor-pointer"
+              >
+                <option value="">Forma de pagamento ({{ blankCount('paymentMethod') }})…</option>
+                @for (pm of paymentMethods; track pm) {
+                  <option [value]="pm">{{ pm }}</option>
+                }
+              </select>
+            }
+            @if (blankCount('status') > 0) {
+              <select
+                (change)="
+                  fillBlank('status', $any($event.target).value); $any($event.target).value = ''
+                "
+                class="h-8 rounded-lg border border-border bg-card px-2 text-[12px] cursor-pointer"
+              >
+                <option value="">Status ({{ blankCount('status') }})…</option>
+                <option value="settled">Concluído (Recebido ou Pago)</option>
+                <option value="pending">Pendente</option>
+                <option value="cancelled">Cancelado</option>
+              </select>
+            }
+          </div>
+        </div>
+      }
+
+      <!-- Uma só área de rolagem: no computador a tabela cabe na largura (sem barra lateral); no celular rola para o lado. -->
+      <div class="flex-1 min-h-0 rounded-xl border border-border overflow-auto bg-card">
+        <div class="min-w-[1120px]">
+          <table class="w-full text-[12.5px] table-fixed">
+            <colgroup>
+              <col class="w-9" />
+              <col class="w-11" />
+              <col class="w-[96px]" />
+              <col />
+              <col class="w-[84px]" />
+              <col class="w-[132px]" />
+              <col class="w-[150px]" />
+              <col class="w-[118px]" />
+              <col class="w-[116px]" />
+              <col class="w-[108px]" />
+              <col class="w-[52px]" />
+            </colgroup>
+            <thead class="sticky top-0 z-10 bg-muted shadow-[0_1px_0_0_var(--color-border)]">
+              <tr class="text-left text-muted-foreground">
+                <th class="px-2 py-2.5 font-medium"></th>
+                <th class="px-2 py-2.5 font-medium">Linha</th>
+                <th class="px-2 py-2.5 font-medium">Tipo</th>
+                <th class="px-2 py-2.5 font-medium">Título</th>
+                <th class="px-2 py-2.5 font-medium">Valor</th>
+                <th class="px-2 py-2.5 font-medium">Data</th>
+                <th class="px-2 py-2.5 font-medium">Categoria</th>
+                <th class="px-2 py-2.5 font-medium">Conta</th>
+                <th class="px-2 py-2.5 font-medium">Forma pgto.</th>
+                <th class="px-2 py-2.5 font-medium">Status</th>
+                <th class="px-1 py-2.5 font-medium text-center" title="Observações">Obs.</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of importRows(); track row.row; let i = $index) {
+                <tr
+                  [class]="
+                    'border-t border-border/60 hover:bg-muted/30 ' +
+                    (!row.valid ? 'bg-error/5' : !row.included ? 'opacity-50' : '')
+                  "
+                >
+                  <td class="px-2 py-1.5">
+                    <input
+                      type="checkbox"
+                      [checked]="row.included"
+                      [disabled]="!row.valid"
+                      (change)="toggleRowIncluded(i, $any($event.target).checked)"
+                      class="h-6 w-6 sm:h-4 sm:w-4 accent-mint cursor-pointer disabled:cursor-not-allowed"
+                      title="Incluir esta linha na importação"
+                    />
+                  </td>
+                  <td class="px-2 py-1.5 text-muted-foreground whitespace-nowrap">
+                    {{ row.row - 1 }}
+                  </td>
+                  <td class="px-2 py-1.5">
+                    <select
+                      [value]="row.type ?? ''"
+                      (change)="updateRowField(i, 'type', $any($event.target).value || null)"
+                      [class]="
+                        'h-8 w-full rounded-lg border bg-card px-1.5 text-[12px] outline-none focus:ring-2 focus:ring-mint/40 cursor-pointer ' +
+                        (row.type ? 'border-border' : 'border-error/60')
+                      "
+                    >
+                      @if (!row.type) {
+                        <option value="" [selected]="true">(selecione)</option>
+                      }
+                      @for (o of importTypeOpts; track o.value) {
+                        <option [value]="o.value" [selected]="o.value === row.type">
+                          {{ o.label }}
+                        </option>
+                      }
+                    </select>
+                  </td>
+                  <td class="px-2 py-1.5">
+                    <input
+                      type="text"
+                      [value]="row.title"
+                      (input)="updateRowField(i, 'title', $any($event.target).value)"
+                      class="h-8 w-full rounded-lg border border-border bg-card px-2 text-[12px] outline-none focus:ring-2 focus:ring-mint/40"
+                    />
+                  </td>
+                  <td class="px-2 py-1.5">
+                    <input
+                      appMoneyInput
+                      type="text"
+                      inputmode="decimal"
+                      data-testid="valor-linha"
+                      [value]="row.valueText"
+                      (input)="setRowValue(i, $any($event.target).value)"
+                      class="h-8 w-full rounded-lg border border-border bg-card px-2 text-[12px] text-right tabular-nums outline-none focus:ring-2 focus:ring-mint/40"
+                    />
+                  </td>
+                  <td class="px-2 py-1.5">
+                    <input
+                      type="date"
+                      [value]="row.date"
+                      (change)="updateRowField(i, 'date', $any($event.target).value)"
+                      class="h-8 w-full rounded-lg border border-border bg-card px-1.5 text-[12px] outline-none focus:ring-2 focus:ring-mint/40"
+                    />
+                  </td>
+                  <td class="px-2 py-1.5">
+                    <select
+                      [value]="row.categoryName"
+                      (change)="updateRowField(i, 'categoryName', $any($event.target).value)"
+                      [class]="
+                        'h-8 w-full rounded-lg border bg-card px-1.5 text-[12px] outline-none focus:ring-2 focus:ring-mint/40 cursor-pointer ' +
+                        (categoryMatches(row.categoryName) ? 'border-border' : 'border-error/60')
+                      "
+                    >
+                      @if (!categoryMatches(row.categoryName)) {
+                        <option [value]="row.categoryName" [selected]="true">
+                          {{ row.categoryName || '(selecione)' }}
+                        </option>
+                      }
+                      @for (c of importCategoriesFor(row); track c.id) {
+                        <option [value]="c.name" [selected]="c.name === row.categoryName">
+                          {{ c.name }}
+                        </option>
+                      }
+                    </select>
+                  </td>
+                  <td class="px-2 py-1.5">
+                    <select
+                      [value]="row.accountName"
+                      (change)="updateRowField(i, 'accountName', $any($event.target).value)"
+                      [class]="
+                        'h-8 w-full rounded-lg border bg-card px-1.5 text-[12px] outline-none focus:ring-2 focus:ring-mint/40 cursor-pointer ' +
+                        (accountMatches(row.accountName) ? 'border-border' : 'border-error/60')
+                      "
+                    >
+                      @if (!accountMatches(row.accountName)) {
+                        <option [value]="row.accountName" [selected]="true">
+                          {{ row.accountName || '(selecione)' }}
+                        </option>
+                      }
+                      @for (a of accounts(); track a.id) {
+                        <option [value]="a.name" [selected]="a.name === row.accountName">
+                          {{ a.name }}
+                        </option>
+                      }
+                    </select>
+                  </td>
+                  <td class="px-2 py-1.5">
+                    <select
+                      [value]="row.paymentMethod ?? ''"
+                      (change)="
+                        updateRowField(
+                          i,
+                          'paymentMethod',
+                          $any($event.target).value ? $any($event.target).value : null
+                        )
+                      "
+                      [class]="
+                        'h-8 w-full rounded-lg border bg-card px-1.5 text-[12px] outline-none focus:ring-2 focus:ring-mint/40 cursor-pointer ' +
+                        (row.paymentMethod ? 'border-border' : 'border-error/60')
+                      "
+                    >
+                      <option value="" [selected]="!row.paymentMethod">(selecione)</option>
+                      @for (pm of paymentMethods; track pm) {
+                        <option [value]="pm" [selected]="pm === row.paymentMethod">{{ pm }}</option>
+                      }
+                    </select>
+                  </td>
+                  <td class="px-2 py-1.5">
+                    <select
+                      [value]="row.status ?? ''"
+                      (change)="updateRowField(i, 'status', $any($event.target).value || null)"
+                      [class]="
+                        'h-8 w-full rounded-lg border bg-card px-1.5 text-[12px] outline-none focus:ring-2 focus:ring-mint/40 cursor-pointer ' +
+                        (row.status ? 'border-border' : 'border-error/60')
+                      "
+                    >
+                      @if (!row.status) {
+                        <option value="" [selected]="true">(selecione)</option>
+                      }
+                      @for (o of importStatusOpts; track o.value) {
+                        <option [value]="o.value" [selected]="o.value === row.status">
+                          {{ o.label }}
+                        </option>
+                      }
+                    </select>
+                  </td>
+                  <td class="px-1 py-1.5 text-center">
+                    <!-- Observações ficam recolhidas: o botão abre uma linha extra logo abaixo (o texto pode ser grande). -->
+                    <button
+                      type="button"
+                      data-testid="btn-obs"
+                      (click)="toggleNotes(row.row)"
+                      [attr.aria-expanded]="notesVisible(row)"
+                      [attr.aria-label]="'Observações da linha ' + (row.row - 1)"
+                      [title]="row.notes ? 'Observações: ' + row.notes : 'Adicionar observações'"
+                      [class]="
+                        'relative h-8 w-8 rounded-lg border grid place-items-center cursor-pointer transition ' +
+                        (notesVisible(row)
+                          ? 'border-mint bg-mint-soft text-ocean'
+                          : row.notes
+                            ? 'border-mint/60 text-ocean hover:bg-mint-soft'
+                            : 'border-border bg-card text-muted-foreground hover:bg-muted')
+                      "
+                    >
+                      <app-icon
+                        [name]="row.notes ? 'sticky_note_2' : 'edit_note'"
+                        [style]="{ fontSize: '18px' }"
+                      />
+                      @if (row.notes) {
+                        <span
+                          class="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-mint border border-card"
+                        ></span>
+                      }
+                    </button>
+                  </td>
+                </tr>
+                @if (row.valid && row.possibleDuplicate && !row.included) {
+                  <tr class="bg-muted/40" data-testid="duplicada-linha">
+                    <td></td>
+                    <td
+                      colspan="10"
+                      class="px-2 pb-2 text-muted-foreground text-[12px] leading-snug"
+                    >
+                      Parece já lançada: há uma movimentação com a mesma conta, título, valor e
+                      data. Por isso veio desmarcada; marque para importar mesmo assim.
+                    </td>
+                  </tr>
+                }
+                @if (row.warning) {
+                  <tr class="bg-warning/10" data-testid="aviso-linha">
+                    <td></td>
+                    <td colspan="10" class="px-2 pb-2 text-warning text-[12px] leading-snug">
+                      {{ row.warning }}
+                    </td>
+                  </tr>
+                }
+                @if (!row.valid && row.error) {
+                  <!-- O que está errado e o que corrigir, na própria linha (antes só aparecia ao passar o mouse). -->
+                  <tr class="bg-error/5" data-testid="erro-linha">
+                    <td></td>
+                    <td colspan="10" class="px-2 pb-2 text-error text-[12px] leading-snug">
+                      {{ row.error }}
+                    </td>
+                  </tr>
+                }
+                @if (notesVisible(row)) {
+                  <tr class="bg-muted/30" data-testid="linha-obs">
+                    <td></td>
+                    <td colspan="10" class="px-2 pb-2.5">
+                      <label class="block">
+                        <span class="block text-[11.5px] text-muted-foreground mb-1"
+                          >Observações da linha {{ row.row - 1 }} · detalhes do pedido (itens,
+                          acompanhamentos…)</span
+                        >
+                        <textarea
+                          data-testid="obs-linha"
+                          rows="2"
+                          [value]="row.notes ?? ''"
+                          [maxLength]="NOTES_MAX"
+                          placeholder="Escreva aqui os detalhes do pedido"
+                          (input)="updateRowField(i, 'notes', $any($event.target).value || null)"
+                          class="w-full rounded-lg border border-border bg-card px-2.5 py-1.5 text-[12.5px] leading-snug outline-none focus:ring-2 focus:ring-mint/40 resize-y placeholder:text-muted-foreground/70"
+                        ></textarea>
+                      </label>
+                      <div class="text-right text-[11px] text-muted-foreground">
+                        {{ (row.notes ?? '').length }}/{{ NOTES_MAX }}
+                      </div>
+                    </td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <ng-container ngProjectAs="[slot=footer]">
+      <div class="flex justify-end gap-3">
+        <button
+          type="button"
+          (click)="closeImportPreview()"
+          class="h-10 px-4 rounded-xl border border-border text-sm font-medium hover:bg-muted cursor-pointer"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          (click)="confirmImportPreview()"
+          [disabled]="importIncludedCount() === 0 || confirmingImport()"
+          class="h-10 px-5 rounded-xl bg-mint text-primary-foreground text-sm font-semibold hover:brightness-95 disabled:opacity-50 cursor-pointer"
+        >
+          {{
+            confirmingImport()
+              ? importProgress()
+                ? 'Importando ' + importProgress()!.done + ' de ' + importProgress()!.total + '…'
+                : 'Importando…'
+              : 'Confirmar importação (' + importIncludedCount() + ')'
+          }}
+        </button>
+      </div>
+    </ng-container>
+  </app-modal>
+}
+
+<!-- ─── Import exclusion warning modal ─── -->
+@if (importConfirmWarningOpen()) {
+  <app-modal
+    title="Algumas linhas não serão importadas"
+    size="md"
+    (closed)="cancelConfirmWarning()"
+  >
+    <div class="space-y-3 text-[13px]">
+      <p>
+        Você não vai importar
+        <strong>{{ importExcludedCount() }}</strong>
+        {{ importExcludedCount() === 1 ? 'linha' : 'linhas' }}. Tem certeza?
+      </p>
+      <div
+        class="rounded-xl border border-border divide-y divide-border max-h-[220px] overflow-y-auto"
+      >
+        @for (row of importExcludedRows(); track row.row) {
+          <div class="px-3 py-2">
+            <div class="flex items-center gap-2">
+              <span class="text-muted-foreground text-[11.5px] shrink-0"
+                >Linha {{ row.row - 1 }}</span
+              >
+              <span class="font-medium truncate" [title]="row.title">{{
+                row.title || '(sem título)'
+              }}</span>
+              @if (!row.valid) {
+                <span class="text-error text-[11.5px] ml-auto shrink-0">com erro</span>
+              } @else if (row.possibleDuplicate) {
+                <span class="text-warning text-[11.5px] ml-auto shrink-0">já lançada?</span>
+              } @else {
+                <span class="text-muted-foreground text-[11.5px] ml-auto shrink-0">desmarcada</span>
+              }
+            </div>
+            <!-- O motivo: sem ele a pessoa não sabe o que corrigir. -->
+            <p
+              data-testid="motivo-excluida"
+              [class]="
+                'mt-1 text-[12px] leading-snug ' +
+                (!row.valid ? 'text-error' : 'text-muted-foreground')
+              "
+            >
+              @if (!row.valid) {
+                {{ row.error }}
+              } @else if (row.possibleDuplicate) {
+                Parece já lançada (mesma conta, título, valor e data). Marque a linha na tabela se
+                quiser importar mesmo assim.
+              } @else {
+                Você desmarcou esta linha.
+              }
+            </p>
+          </div>
+        }
+      </div>
+      @if (importExcludedRows().some((r) => !r.valid)) {
+        <p class="text-[12px] text-muted-foreground">
+          Para importar as linhas com erro, clique em <strong>Revisar</strong>, corrija o campo
+          indicado na tabela e a linha volta a ser marcada sozinha.
+        </p>
+      }
+    </div>
+    <ng-container ngProjectAs="[slot=footer]">
+      <div class="flex justify-end gap-3">
+        <button
+          type="button"
+          (click)="cancelConfirmWarning()"
+          class="h-10 px-4 rounded-xl border border-border text-sm font-medium hover:bg-muted cursor-pointer"
+        >
+          Revisar
+        </button>
+        <button
+          type="button"
+          (click)="confirmDespiteExclusions()"
+          [disabled]="confirmingImport()"
+          class="h-10 px-5 rounded-xl bg-mint text-primary-foreground text-sm font-semibold hover:brightness-95 disabled:opacity-50 cursor-pointer"
+        >
+          {{
+            confirmingImport()
+              ? 'Importando…'
+              : 'Importar mesmo assim (' + importIncludedCount() + ')'
+          }}
+        </button>
+      </div>
+    </ng-container>
+  </app-modal>
+}
+
+<!-- ─── Import success modal ─── -->
+@if (importResult(); as res) {
+  <app-modal [title]="importResultTitle(res)" size="md" (closed)="closeImportResult()">
+    <div class="text-center py-4 space-y-3">
+      <div
+        class="mx-auto h-14 w-14 rounded-2xl grid place-items-center"
+        [class]="res.insertedCount > 0 ? 'bg-mint-soft text-success' : 'bg-warning/10 text-warning'"
+      >
+        <app-icon
+          [name]="res.insertedCount > 0 ? 'check_circle' : 'warning'"
+          [style]="{ fontSize: '32px' }"
+        />
+      </div>
+      <div class="text-lg font-bold" data-testid="importacao-resumo">
+        {{ importResultSummary(res) }}
+      </div>
+      <p class="text-[13px] text-muted-foreground">
+        @if (res.replayed) {
+          Esta importação já tinha sido concluída antes — nada foi gravado de novo.
+        } @else if (res.insertedCount > 0) {
+          Elas já aparecem na sua lista de movimentações.
+        }
+      </p>
+      @if (res.failedRows.length > 0) {
+        <div class="text-left rounded-xl border border-warning/30 bg-warning/10 p-3 space-y-1">
+          <p class="text-[12.5px] font-semibold text-warning">
+            {{ res.failedRows.length }}
+            {{
+              res.failedRows.length === 1 ? 'linha não foi gravada' : 'linhas não foram gravadas'
+            }}
+          </p>
+          @for (f of res.failedRows; track f.row) {
+            <p class="text-[12px] text-muted-foreground">
+              Linha {{ f.row }} ({{ f.title }}): {{ f.error }}
+            </p>
+          }
+        </div>
+      }
+    </div>
+    <ng-container ngProjectAs="[slot=footer]">
+      <div class="flex justify-end">
+        <button
+          type="button"
+          (click)="closeImportResult()"
+          class="h-10 px-5 rounded-xl bg-mint text-primary-foreground text-sm font-semibold hover:brightness-95 cursor-pointer"
+        >
+          Fechar
+        </button>
+      </div>
+    </ng-container>
+  </app-modal>
+}

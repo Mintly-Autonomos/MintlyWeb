@@ -1,0 +1,448 @@
+<div class="space-y-6">
+  <!-- 1 — Mês -->
+  <div class="flex flex-wrap items-center gap-2">
+    <div
+      data-tour="periodo"
+      class="inline-flex flex-wrap items-center gap-1 p-1 rounded-full border border-border bg-card"
+    >
+      @for (m of monthOpts; track m.key) {
+        <button
+          type="button"
+          (click)="setMonth(m.key)"
+          [attr.aria-pressed]="monthSel() === m.key"
+          [class]="
+            'h-8 px-3.5 rounded-full text-[12.5px] font-semibold transition-colors duration-150 cursor-pointer ' +
+            (monthSel() === m.key
+              ? 'bg-mint-soft text-ocean'
+              : 'text-muted-foreground hover:bg-muted hover:text-foreground')
+          "
+        >
+          {{ m.label }}
+        </button>
+      }
+    </div>
+    @if (monthSel() === 'personalizado') {
+      <div
+        class="inline-flex items-center gap-1.5 h-9 px-2.5 rounded-lg border border-border bg-card"
+      >
+        <input
+          type="month"
+          [value]="customMonth()"
+          (change)="setCustomMonth($any($event.target).value)"
+          aria-label="Mês de referência"
+          class="bg-transparent outline-none text-[12.5px]"
+        />
+      </div>
+    }
+    @if (data(); as d) {
+      <div class="ml-auto flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
+        @if (mesParcial(); as parcial) {
+          <span
+            class="inline-flex items-center gap-1 rounded-full bg-warning/10 text-warning px-2.5 py-0.5 text-[11.5px] font-semibold"
+            data-testid="mes-parcial"
+            title="O mês ainda não acabou: os números e as variações contam só os dias que já passaram."
+            >{{ parcial }}</span
+          >
+        }
+        <span>Referência: {{ fmtMonthLong(d.referenceMonth) }}</span>
+      </div>
+    }
+  </div>
+
+  @if (data(); as d) {
+    <!-- 2 — KPIs -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
+      <app-stat-card
+        label="Custos e despesas"
+        [value]="fmtBRL(d.total.current)"
+        [delta]="statDelta(d.total.deltaPrevious, { note: notaComparacao() })"
+        icon="trending_down"
+        [status]="(d.total.deltaPrevious ?? 0) > 0 ? 'warning' : 'positive'"
+        [spark]="historySpark()"
+      >
+        <app-hint slot="hint" [text]="h.custosTotal" />
+      </app-stat-card>
+      <app-stat-card
+        label="CMV"
+        [value]="pctFmt((d.cmv.pctOfRevenue ?? 0) * 100)"
+        icon="shopping_basket"
+        status="warning"
+        [subtext]="fmtBRL(d.cmv.amount)"
+      >
+        <app-hint slot="hint" [text]="cmvHint" />
+        <app-bullet
+          slot="footer"
+          [value]="(d.cmv.pctOfRevenue ?? 0) * 100"
+          [min]="d.cmv.target.min * 100"
+          [max]="d.cmv.target.max * 100"
+          [label]="
+            'Alvo ' +
+            Math.round(d.cmv.target.min * 100) +
+            '–' +
+            Math.round(d.cmv.target.max * 100) +
+            '%'
+          "
+        />
+      </app-stat-card>
+      <app-stat-card
+        label="Custo primário"
+        [value]="pctFmt((d.primeCost.pctOfRevenue ?? 0) * 100)"
+        icon="restaurant_menu"
+        status="warning"
+        [subtext]="fmtBRL(d.primeCost.cmv + d.primeCost.labor) + ' de CMV + pessoal'"
+      >
+        <app-hint slot="hint" [text]="primeCostHint" />
+        <app-bullet
+          slot="footer"
+          [value]="(d.primeCost.pctOfRevenue ?? 0) * 100"
+          [min]="0"
+          [max]="d.primeCost.targetMax * 100"
+          [label]="'Alvo ≤ ' + Math.round(d.primeCost.targetMax * 100) + '%'"
+        />
+      </app-stat-card>
+      <app-stat-card
+        label="Taxa de plataforma"
+        [value]="fmtBRL(d.platformFee.amount)"
+        [delta]="statDelta(d.platformFee.deltaPrevious, { note: notaComparacao() })"
+        icon="delivery_dining"
+        status="warning"
+        [subtext]="taxaMaquininhaTexto()"
+      >
+        <app-hint slot="hint" [text]="h.taxaPlataforma" />
+        @if (d.platformFee.pctOfDelivery; as pct) {
+          <app-chip slot="badge" tone="warning" icon="percent"
+            >{{ pctFmt(pct * 100) }} das vendas pelos apps</app-chip
+          >
+        }
+      </app-stat-card>
+    </div>
+
+    @if (foraDoCmv().length > 0) {
+      <app-cmv-aviso [itens]="foraDoCmv()" />
+    }
+
+    <!-- 3 — Fique de olho -->
+    <section data-tour="fique-de-olho">
+      <app-section-header
+        title="Fique de olho"
+        description="Gastos que fugiram do padrão dos últimos meses"
+      />
+      @if (d.anomalies.length) {
+        <div class="grid grid-cols-1 lg:grid-cols-2 auto-rows-fr gap-6">
+          @for (a of d.anomalies; track a.itemKey + (a.subitemKey ?? '')) {
+            <app-insight-card
+              severity="atencao"
+              [title]="a.name + ' acima do normal'"
+              [description]="textoAlerta(a)"
+              action="Ver detalhes"
+              (actionClick)="abrirAlerta(a.itemKey, a.subitemKey)"
+            />
+          }
+        </div>
+      } @else {
+        <app-insight-card
+          severity="positivo"
+          title="Nenhum gasto fora do padrão este mês"
+          description="Todas as categorias ficaram dentro da média dos últimos meses."
+        />
+      }
+    </section>
+
+    <!-- 4 — Para onde está indo seu dinheiro -->
+    <div id="custos-onde" class="m3-card rounded-2xl p-5 scroll-mt-24" data-tour="para-onde">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 class="text-[15px] font-bold tracking-tight inline-flex items-center gap-1.5">
+            Para onde está indo seu dinheiro
+            <app-hint
+              text="As maiores categorias primeiro. As que têm itens detalhados abrem com um clique e mostram o que mudou em relação ao passado."
+            />
+          </h3>
+          <p class="text-[12.5px] text-muted-foreground mt-0.5">
+            Categorias com seta abrem os itens ·
+            {{ compare() === 'anterior' ? notaComparacao() : 'vs. média 3 meses' }}
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <app-toggle-group
+            ariaLabel="Base de comparação"
+            [value]="compare()"
+            [options]="compareOpts"
+            (valueChange)="compare.set($any($event))"
+          />
+          <app-toggle-group
+            ariaLabel="Formato do valor"
+            [value]="valueMode()"
+            [options]="valueModeOpts"
+            (valueChange)="valueMode.set($any($event))"
+          />
+        </div>
+      </div>
+
+      <div class="mt-4 flex flex-wrap items-center gap-2">
+        <app-toggle-group
+          ariaLabel="Fixos ou variáveis"
+          [value]="lente()"
+          [options]="lenteOpts"
+          (valueChange)="lente.set($any($event))"
+        />
+      </div>
+
+      @if (lente() === 'variaveis' && !loading()) {
+        <p class="mt-3 text-[12.5px] text-muted-foreground leading-relaxed">
+          Estes são os custos que você consegue ajustar num mês fraco:
+          <strong class="text-foreground">{{ fmtBRL(d.byBehavior.variable) }}</strong>
+          ({{ pctFmt((d.byBehavior.variable / (d.total.current || 1)) * 100) }} do total).
+        </p>
+      }
+
+      <div class="mt-4 space-y-2">
+        <p class="text-[12px] text-muted-foreground" data-testid="grupo-pct-legenda">
+          {{
+            valueMode() === 'pct'
+              ? 'O % de cada grupo é sobre o faturamento do mês.'
+              : 'O % de cada grupo é a fatia dele no total de custos listados.'
+          }}
+        </p>
+        <!-- P.9: agrupado em CMV, mão de obra, taxas, impostos e outras; cada grupo abre e fecha -->
+        @for (g of gruposTabela(); track g.key) {
+          <button
+            type="button"
+            (click)="alternarGrupo(g.key)"
+            [attr.aria-expanded]="grupoAberto(g.key)"
+            [attr.data-testid]="'grupo-' + g.key"
+            class="w-full flex items-center gap-2 rounded-xl bg-muted/60 px-3 py-2 text-left cursor-pointer hover:bg-muted"
+          >
+            <span class="h-2.5 w-2.5 rounded-sm shrink-0" [style.background]="g.cor"></span>
+            <span class="text-[13px] font-semibold">{{ g.nome }}</span>
+            <span class="text-[12px] text-muted-foreground"
+              >· {{ g.itens.length }} {{ g.itens.length === 1 ? 'categoria' : 'categorias' }}</span
+            >
+            <span class="ml-auto text-[13px] font-bold tabular-nums">{{ fmtBRL(g.total) }}</span>
+            <span
+              class="text-[12px] text-muted-foreground tabular-nums w-12 text-right"
+              [title]="pctFmt(g.pct) + ' ' + g.pctTitulo"
+              [attr.aria-label]="pctFmt(g.pct) + ' ' + g.pctTitulo"
+              [attr.data-testid]="'grupo-pct-' + g.key"
+              >{{ pctFmt(g.pct) }}</span
+            >
+            <app-icon
+              [name]="grupoAberto(g.key) ? 'expand_less' : 'expand_more'"
+              [style]="{ fontSize: '18px' }"
+            />
+          </button>
+          @if (grupoAberto(g.key)) {
+            @for (linha of g.itens; track linha.key) {
+              <!-- Só abre quem tem itens para mostrar; sem subcategoria a linha é só leitura. -->
+              @let temItens = linha.subitems.length > 0;
+              <div
+                [class]="
+                  'rounded-xl border transition-colors ' +
+                  (openCat() === linha.key && temItens
+                    ? 'border-mint bg-mint-soft/30'
+                    : temItens
+                      ? 'border-border hover:bg-muted/60'
+                      : 'border-border')
+                "
+              >
+                <button
+                  type="button"
+                  (click)="toggleCat(linha.key)"
+                  [disabled]="!temItens"
+                  [attr.aria-expanded]="temItens ? openCat() === linha.key : null"
+                  [class]="
+                    'w-full flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5 py-3 text-left rounded-xl ' +
+                    (temItens ? 'cursor-pointer' : 'cursor-default')
+                  "
+                >
+                  <span
+                    class="h-9 w-9 rounded-xl grid place-items-center bg-muted text-muted-foreground shrink-0"
+                  >
+                    <app-icon [name]="iconForExpense(linha)" [style]="{ fontSize: '18px' }" />
+                  </span>
+                  <span class="min-w-0 flex-1">
+                    <span class="flex items-center gap-2">
+                      <span class="text-[13.5px] font-semibold truncate">{{ linha.name }}</span>
+                      @if (temAlerta(linha)) {
+                        <app-chip tone="warning" icon="warning">alerta</app-chip>
+                      }
+                    </span>
+                    <span class="mt-1.5 block h-2 rounded-full bg-muted overflow-hidden">
+                      <span
+                        class="block h-full rounded-full bg-ocean transition-all duration-300"
+                        [style.width.%]="(linha.metric / maxMetric()) * 100"
+                      ></span>
+                    </span>
+                    <span class="block text-[11.5px] text-muted-foreground mt-1">{{
+                      linha.behavior === CategoryBehavior.Fixed
+                        ? 'Fixo'
+                        : linha.behavior === CategoryBehavior.Mixed
+                          ? 'Misto'
+                          : 'Variável'
+                    }}</span>
+                  </span>
+                  <span class="text-[14px] font-bold tabular-nums w-[112px] text-right">
+                    {{ valueMode() === 'brl' ? fmtBRL(linha.amount) : pctFmt(linha.metric) }}
+                  </span>
+                  <span class="w-[74px] text-right">
+                    @if (deltaOf(itemDelta(linha)); as delta) {
+                      @if (delta.novo) {
+                        <span class="text-[11.5px] text-muted-foreground">novo</span>
+                      } @else if (delta.neutral) {
+                        <span class="text-[11.5px] text-muted-foreground">estável</span>
+                      } @else {
+                        <span
+                          [class]="
+                            'inline-flex items-center gap-1 text-[11.5px] font-semibold tabular-nums ' +
+                            (delta.up ? 'text-warning' : 'text-success')
+                          "
+                        >
+                          <app-icon
+                            [name]="delta.up ? 'arrow_upward' : 'arrow_downward'"
+                            [style]="{ fontSize: '13px' }"
+                          />
+                          {{ delta.text }}
+                        </span>
+                      }
+                    }
+                  </span>
+                  @if (temItens) {
+                    <app-icon
+                      [name]="openCat() === linha.key ? 'expand_less' : 'expand_more'"
+                      className="text-muted-foreground"
+                      [style]="{ fontSize: '20px' }"
+                    />
+                  } @else {
+                    <span class="w-5 shrink-0" aria-hidden="true"></span>
+                  }
+                </button>
+                @if (openCat() === linha.key && temItens) {
+                  <div class="px-3.5 pb-3.5 space-y-2">
+                    @for (sub of linha.subitems; track sub.key) {
+                      <div
+                        [class]="
+                          'flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl px-3 py-2.5 border transition-shadow ' +
+                          (isAnomalo(sub)
+                            ? 'border-warning/40 bg-warning/10'
+                            : 'border-border bg-muted/40') +
+                          (subDestaque() === sub.key ? ' ring-2 ring-warning/60' : '')
+                        "
+                      >
+                        <span class="text-[13px] font-medium min-w-0 truncate">{{ sub.name }}</span>
+                        @if (isAnomalo(sub)) {
+                          <app-chip
+                            tone="warning"
+                            icon="warning"
+                            [title]="'Este item está bem acima da média dos últimos meses — vale investigar.'"
+                          >
+                            fora do padrão
+                          </app-chip>
+                        }
+                        <span class="ml-auto text-[13px] font-semibold tabular-nums">{{
+                          fmtBRL(sub.amount)
+                        }}</span>
+                        <span class="inline-flex items-center gap-1">
+                          @if (deltaOf(subDelta(sub)); as delta) {
+                            @if (delta.novo) {
+                              <span class="text-[11.5px] text-muted-foreground">novo</span>
+                            } @else if (delta.neutral) {
+                              <span class="text-[11.5px] text-muted-foreground">estável</span>
+                            } @else {
+                              <span
+                                [class]="
+                                  'inline-flex items-center gap-1 text-[11.5px] font-semibold tabular-nums ' +
+                                  (delta.up ? 'text-warning' : 'text-success')
+                                "
+                              >
+                                <app-icon
+                                  [name]="delta.up ? 'arrow_upward' : 'arrow_downward'"
+                                  [style]="{ fontSize: '13px' }"
+                                />
+                                {{ delta.text }}
+                              </span>
+                            }
+                          }
+                          <app-hint
+                            text="Comparado com o período escolhido acima. Verde = caiu, âmbar = subiu."
+                          />
+                        </span>
+                      </div>
+                    }
+                    <div class="flex items-start gap-1.5 text-[11.5px] text-muted-foreground pt-1">
+                      <app-icon
+                        name="info"
+                        className="shrink-0 mt-0.5"
+                        [style]="{ fontSize: '14px' }"
+                      />
+                      <span
+                        >As setas mostram quanto cada item mudou em relação ao
+                        {{
+                          compare() === 'anterior' ? 'mês anterior' : 'média dos últimos 3 meses'
+                        }}.</span
+                      >
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          }
+        }
+        @if (linhas().length === 0) {
+          <p class="text-[13px] text-muted-foreground py-6 text-center">
+            Nenhuma categoria neste filtro.
+          </p>
+        }
+      </div>
+
+      @if (linhas().length > 0) {
+        <div class="mt-4 flex items-center justify-between text-[12.5px] text-muted-foreground">
+          <span>{{ linhas().length }} categorias</span>
+          <span class="tabular-nums font-semibold text-foreground">{{
+            fmtBRL(totalLinhas())
+          }}</span>
+        </div>
+      }
+    </div>
+
+    <!-- 5 — Evolução -->
+    <app-chart-card
+      data-tour="evolucao"
+      title="Evolução de custos e despesas"
+      description="Últimos 6 meses, por grupo"
+      [loading]="loading()"
+      [height]="420"
+    >
+      <span slot="title-extra">
+        <app-hint [text]="h.evolucaoCustos" />
+      </span>
+      <app-serie-periodo metrica="custos">
+        <app-stacked-bars
+          [data]="porGrupo()"
+          categoryKey="mes"
+          [series]="grupoSeries()"
+          [valueFormatter]="abrev"
+          [tooltipFormatter]="fmtBRL"
+        />
+      </app-serie-periodo>
+    </app-chart-card>
+
+    <!-- 6 — CMV % e custo primário % (P.9) -->
+    @if (percentuais().length > 0) {
+      <app-chart-card
+        data-tour="percentuais"
+        title="CMV e custo primário, mês a mês"
+        description="Quanto da receita foi para insumos e para insumos + mão de obra, contra o teto"
+        [loading]="loading()"
+        [height]="300"
+      >
+        <span slot="title-extra"><app-hint [text]="h.percentuaisMensais" /></span>
+        <app-line-chart
+          [data]="percentuais()"
+          categoryKey="mes"
+          [series]="percentuaisSeries"
+          [valueFormatter]="pctTexto"
+        />
+      </app-chart-card>
+    }
+  }
+</div>
