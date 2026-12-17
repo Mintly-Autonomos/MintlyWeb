@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AiService } from '../../services/ai.service';
+import { EstoqueService } from '../../services/estoque.service';
 import { DashboardService } from '../../services/dashboard.service';
 import { FluxoCaixaService } from '../../services/fluxo-caixa.service';
 import { NotificationsService } from '../../services/notifications.service';
@@ -33,6 +34,10 @@ function montar(
           loading: signal(false),
           refresh: vi.fn(() => Promise.resolve()),
         },
+      },
+      {
+        provide: EstoqueService,
+        useValue: { despensa: vi.fn(() => Promise.resolve({ empty: true })) },
       },
       { provide: AiService, useValue: { textosInsights: vi.fn(() => Promise.resolve([])) } },
       { provide: ToastService, useValue: { error: vi.fn(), success: vi.fn() } },

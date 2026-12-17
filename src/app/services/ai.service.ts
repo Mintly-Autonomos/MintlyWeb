@@ -1,6 +1,14 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import type { AiInsightPage, AiInsightText, AiPriceSuggestion, AiUsage, Headers } from 'mintly-lib';
+import type {
+  AiInsightPage,
+  AiInsightText,
+  AiPriceSuggestion,
+  AiUsage,
+  Headers,
+  PantryCard,
+} from 'mintly-lib';
+import { pantryCardText, formatStockQty } from 'mintly-lib';
 import { environment } from '../../environments/environment';
 import { apiErrorInfo } from '../shared/api-error';
 import { AuthService } from './auth.service';
@@ -140,6 +148,37 @@ export class AiService {
    * Sugere o aumento ideal do preço de um prato (sem `menuItemId`, a API escolhe o que está há mais tempo sem
    * mudar). Erros sobem (429: acabou o limite do dia; 503: IA fora do ar) para a tela mostrar a mensagem.
    */
+  /**
+   * Textos da IA para os cards da Despensa (fase 2). Mesmas regras dos insights: nunca derruba a tela, e no limite
+   * do dia ou sem plano não insiste até recarregar. `cards` só é usado no modo demonstração.
+   */
+  async textosDespensa(month?: string, cards: PantryCard[] = []): Promise<AiInsightText[]> {
+    if (!this.disponivel || this.semTextos || Date.now() < this.pausaAte) return [];
+    if (environment.useMocks) {
+      await delay();
+      return cards.map((c, index) => ({
+        index,
+        kind: c.kind,
+        ...pantryCardText(c, formatStockQty),
+      }));
+    }
+    try {
+      const res = await this.call((h) => this.client.aiClient.pantry(month ? { month } : {}, h));
+      if (!res.payload) return [];
+      this.uso.set({
+        limitPerDay: res.payload.limitPerDay,
+        usedToday: res.payload.usedToday,
+        remainingToday: res.payload.remainingToday,
+      });
+      return res.payload.texts;
+    } catch (err) {
+      const status = apiErrorInfo(err).status;
+      if (status === 403 || status === 429) this.semTextos = true;
+      else if (status === 503) this.pausaAte = Date.now() + AiService.PAUSA_MS;
+      return [];
+    }
+  }
+
   async sugerirPreco(menuItemId?: string): Promise<AiPriceSuggestion> {
     if (!this.disponivel) throw new Error('A sugestão de preço com IA faz parte do plano Premium.');
     if (environment.useMocks) {

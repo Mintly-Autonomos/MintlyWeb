@@ -2,6 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import type {
   Headers,
+  PantryReport,
   StockAdjustmentRequest,
   StockAlerts,
   StockItem,
@@ -147,5 +148,12 @@ export class EstoqueService {
   private async recarregarAvisos(): Promise<void> {
     const r = await this.call((h) => this.stock.alerts(h));
     this.avisos.set(r.payload ?? AVISOS_VAZIOS);
+  }
+
+  /** Despensa (fase 2, parte 4): indicadores e os 4 cards. `month` = AAAA-MM (padrão: o mês atual). */
+  async despensa(month?: string): Promise<PantryReport> {
+    const r = await this.call((h) => this.stock.pantry(h, month));
+    if (!r.payload) throw new Error('Resposta vazia ao carregar a Despensa.');
+    return r.payload;
   }
 }

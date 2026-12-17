@@ -31,6 +31,7 @@ import {
 } from '../../shared/format';
 import { MONTH_OPTS, MonthOpt, defaultMonthOpt, monthStr } from '../../shared/month-select';
 import { EstouDevendoComponent } from './estou-devendo.component';
+import { ResumoEstoqueComponent } from '../../shared/resumo-estoque.component';
 import { BarChartComponent, BarSeries } from '../../shared/bar-chart.component';
 
 const pctFmt = (v: number) => `${v.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
@@ -118,6 +119,7 @@ export function ligarProjecao<
   standalone: true,
   imports: [
     RouterLink,
+    ResumoEstoqueComponent,
     AlertComponent,
     SeriePeriodoComponent,
     BarChartComponent,

@@ -1,0 +1,234 @@
+<div class="space-y-6">
+  <!-- Cabeçalho -->
+  <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+    <div>
+      <h2 class="text-2xl font-bold tracking-tight">Despensa</h2>
+      <p class="text-muted-foreground text-sm mt-1">
+        O estoque em números: o que está parado, o que comprar, o que usar primeiro e o que se
+        perdeu.
+      </p>
+    </div>
+    <div class="flex flex-wrap gap-2 sm:shrink-0 sm:justify-end">
+      <label class="sr-only" for="despensa-mes">Mês</label>
+      <select
+        id="despensa-mes"
+        data-testid="despensa-mes"
+        class="h-10 rounded-xl border border-border bg-card px-3 text-sm outline-none focus:ring-2 focus:ring-mint/40 focus:border-mint"
+        [value]="mes()"
+        (change)="trocarMes($any($event.target).value)"
+      >
+        @for (m of meses; track m) {
+          <option [value]="m">{{ m === mesAtual ? 'Este mês' : nomeMes(m) }}</option>
+        }
+      </select>
+      <a
+        routerLink="/estoque/compra"
+        class="flex flex-1 sm:flex-none justify-center items-center gap-1.5 whitespace-nowrap h-10 px-4 rounded-xl bg-mint text-primary-foreground text-sm font-medium hover:brightness-95 transition"
+      >
+        <app-icon name="shopping_basket" [style]="{ fontSize: '20px' }" /><span
+          >Registrar compra</span
+        >
+      </a>
+    </div>
+  </div>
+
+  @if (dados(); as d) {
+    @if (d.empty) {
+      <div class="m3-card">
+        <app-empty-state
+          icon="kitchen"
+          title="Sua despensa ainda está vazia"
+          description="Cadastre os insumos e registre as compras: a Despensa mostra o valor parado, o que comprar e o que usar antes de vencer."
+          [hasAction]="true"
+        >
+          <a
+            routerLink="/estoque"
+            data-testid="despensa-comecar"
+            class="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-mint text-primary-foreground text-sm font-medium hover:brightness-95 transition"
+            >Cadastrar insumos</a
+          >
+        </app-empty-state>
+      </div>
+    } @else if (ind(); as i) {
+      <!-- Indicadores -->
+      <div
+        class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+        data-testid="despensa-indicadores"
+      >
+        <div class="m3-card p-5 flex flex-col gap-1">
+          <span class="text-[12px] text-muted-foreground font-medium uppercase tracking-wide"
+            >Parado em estoque</span
+          >
+          <span class="text-2xl font-bold tabular-nums" data-testid="ind-estoque">{{
+            fmtBRL(i.stockValue)
+          }}</span>
+          <span class="text-[12px] text-muted-foreground">
+            @if (i.coverageDays !== null) {
+              Dura cerca de {{ i.coverageDays }} {{ i.coverageDays === 1 ? 'dia' : 'dias' }} no
+              ritmo atual
+            } @else {
+              A custo, nos lotes abertos
+            }
+          </span>
+        </div>
+        <div class="m3-card p-5 flex flex-col gap-1">
+          <span class="text-[12px] text-muted-foreground font-medium uppercase tracking-wide"
+            >Vencendo em até {{ d.alertDays }} dias</span
+          >
+          <span
+            class="text-2xl font-bold tabular-nums"
+            [class.text-warning]="i.expiringValue > 0"
+            data-testid="ind-vencendo"
+            >{{ fmtBRL(i.expiringValue) }}</span
+          >
+          <span class="text-[12px] text-muted-foreground">
+            {{ i.expiringCount }} {{ i.expiringCount === 1 ? 'lote' : 'lotes' }}
+            @if (i.expiredCount > 0) {
+              · <span class="text-error">{{ fmtBRL(i.expiredValue) }} já vencidos</span>
+            }
+            @if (i.lowStockCount > 0) {
+              · {{ i.lowStockCount }} abaixo do mínimo
+            }
+          </span>
+        </div>
+        <div class="m3-card p-5 flex flex-col gap-1">
+          <span class="text-[12px] text-muted-foreground font-medium uppercase tracking-wide"
+            >Compras de insumos</span
+          >
+          <span class="text-2xl font-bold tabular-nums" data-testid="ind-compras">{{
+            fmtBRL(i.purchasesMonth)
+          }}</span>
+          <span class="text-[12px] text-muted-foreground"
+            >Em {{ nomeMes(d.month) }}{{ variacaoCompras() ? ' · ' + variacaoCompras() : '' }}</span
+          >
+        </div>
+        <div class="m3-card p-5 flex flex-col gap-1">
+          <span class="text-[12px] text-muted-foreground font-medium uppercase tracking-wide"
+            >Custo dos ingredientes</span
+          >
+          <span class="text-2xl font-bold tabular-nums" data-testid="ind-cmv">{{
+            fmtBRL(i.cmvReal)
+          }}</span>
+          <span class="text-[12px] text-muted-foreground">
+            {{ fmtBRL(i.cmvTheoretical) }} pela ficha das vendas
+            @if (foraDasVendas() > 0) {
+              · <span class="text-warning">{{ fmtBRL(foraDasVendas()) }} fora das vendas</span>
+            }
+          </span>
+        </div>
+      </div>
+
+      <!-- Cards -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4" data-testid="despensa-cards">
+        @for (card of d.cards; track card.kind; let idx = $index) {
+          @let t = texto(card, idx);
+          <section class="m3-card p-5 flex flex-col gap-3" [attr.data-testid]="'card-' + card.kind">
+            <div class="flex items-center gap-2">
+              <span
+                [class]="
+                  'h-8 w-8 rounded-xl grid place-items-center ' +
+                  (vazio(card) ? 'bg-mint-soft text-ocean' : 'bg-warning/10 text-warning')
+                "
+              >
+                <app-icon [name]="META[card.kind].icon" [style]="{ fontSize: '18px' }" />
+              </span>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{{
+                META[card.kind].rotulo
+              }}</span>
+              @if (t.ia) {
+                <span
+                  class="ml-auto inline-flex items-center gap-1 text-[10.5px] font-medium text-muted-foreground"
+                  title="Texto escrito pela IA com os números do seu restaurante"
+                  data-testid="despensa-ia"
+                >
+                  <app-icon name="auto_awesome" [style]="{ fontSize: '13px' }" />
+                  IA
+                </span>
+              }
+            </div>
+            <div>
+              <div class="text-[15px] font-semibold leading-snug">{{ t.title }}</div>
+              <p class="text-[13px] text-muted-foreground mt-1">{{ t.description }}</p>
+            </div>
+
+            @if (compras(card).length) {
+              <ul class="divide-y divide-border text-sm">
+                @for (it of compras(card); track it.stockItemId) {
+                  <li class="py-2 flex items-center justify-between gap-3">
+                    <span
+                      >{{ it.name }}
+                      <span class="text-muted-foreground"
+                        >· tem {{ fmtQtd(it.qtyOnHand, it.unit) }},
+                        {{ diasRestantes(it.daysLeft) }}</span
+                      ></span
+                    >
+                    <span class="tabular-nums whitespace-nowrap"
+                      >{{ fmtQtd(it.suggestQty, it.unit) }} · {{ fmtBRL(it.estimatedCost) }}</span
+                    >
+                  </li>
+                }
+              </ul>
+            }
+            @if (vencendo(card).length) {
+              <ul class="divide-y divide-border text-sm">
+                @for (it of vencendo(card); track it.lotId) {
+                  <li class="py-2 flex items-start justify-between gap-3">
+                    <span
+                      >{{ it.name }} · {{ fmtQtd(it.qtyRemaining, it.unit) }}
+                      <span class="text-warning">{{ textoVencimento(it.daysLeft) }}</span>
+                      @if (it.dishes.length) {
+                        <span class="block text-[12px] text-muted-foreground"
+                          >Vai em: {{ it.dishes.join(', ') }}</span
+                        >
+                      }
+                    </span>
+                    <span class="tabular-nums whitespace-nowrap">{{ fmtBRL(it.value) }}</span>
+                  </li>
+                }
+              </ul>
+            }
+            @if (precos(card).length) {
+              <ul class="divide-y divide-border text-sm">
+                @for (it of precos(card); track it.stockItemId) {
+                  <li class="py-2 flex items-center justify-between gap-3">
+                    <span
+                      >{{ it.name }}
+                      <span class="text-muted-foreground"
+                        >· era {{ fmtCusto(it.previousUnitCost, it.unit)
+                        }}{{ it.lastSupplier ? ' · ' + it.lastSupplier : '' }}</span
+                      ></span
+                    >
+                    <span class="tabular-nums whitespace-nowrap"
+                      >{{ fmtCusto(it.lastUnitCost, it.unit) }}
+                      <span class="text-error">+{{ fmtAumento(it.increase) }}</span></span
+                    >
+                  </li>
+                }
+              </ul>
+            }
+            @if (perdas(card).length) {
+              <ul class="divide-y divide-border text-sm">
+                @for (it of perdas(card); track it.stockItemId) {
+                  <li class="py-2 flex items-center justify-between gap-3">
+                    <span>{{ it.name }}</span>
+                    <span class="tabular-nums">{{ fmtBRL(it.value) }}</span>
+                  </li>
+                }
+              </ul>
+            }
+          </section>
+        }
+      </div>
+      <p class="text-[12px] text-muted-foreground">
+        Avisos, sugestões de compra e preços são de hoje. Compras, custo dos ingredientes e
+        desperdício são de {{ nomeMes(d.month) }}. Valores a custo, com frete.
+      </p>
+    }
+  } @else if (carregando()) {
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" aria-busy="true">
+      @for (n of [1, 2, 3, 4]; track n) {
+        <div class="m3-card p-5 h-[112px] animate-pulse"></div>
+      }
+    </div>
+  }
+</div>
