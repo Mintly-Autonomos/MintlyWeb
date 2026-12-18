@@ -12,6 +12,7 @@ describe('LoginComponent — conta lembrada neste aparelho', () => {
       login: vi.fn(() => Promise.resolve()),
       forgetSavedAccount: vi.fn(() => savedAccount.set(null)),
       consumeReturnUrl: vi.fn(() => null),
+      suspenso: signal<string | null>(null),
     };
     TestBed.configureTestingModule({
       providers: [provideRouter([]), { provide: AuthService, useValue: auth }],
@@ -117,5 +118,54 @@ describe('LoginComponent — conta lembrada neste aparelho', () => {
     fixture.detectChanges();
     await enviar();
     expect(auth.login).toHaveBeenCalledWith('alice@teste.com', 'abc123', true);
+  });
+});
+
+describe('LoginComponent — acesso suspenso pelo Mintly (fase 2, parte 6)', () => {
+  const BANIDO = 'O acesso deste restaurante foi suspenso pelo Mintly. Fale com o suporte.';
+
+  function render(login: () => Promise<void>, suspenso: string | null = null) {
+    const auth = {
+      savedAccount: signal(null).asReadonly(),
+      login: vi.fn(login),
+      forgetSavedAccount: vi.fn(),
+      consumeReturnUrl: vi.fn(() => null),
+      suspenso: signal<string | null>(suspenso),
+    };
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: AuthService, useValue: auth }],
+    });
+    const fixture = TestBed.createComponent(LoginComponent);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    return { fixture, root, auth };
+  }
+
+  it('quem caiu do app por banimento vê o motivo no login', () => {
+    const { root } = render(() => Promise.resolve(), BANIDO);
+    expect(root.querySelector('[data-testid="login-suspenso"]')?.textContent).toContain(
+      'suspenso pelo Mintly',
+    );
+  });
+
+  it('403 no login mostra a explicação da API, não "dados incorretos"', async () => {
+    const { fixture, root } = render(() =>
+      Promise.reject(Object.assign(new Error(BANIDO), { status: 403, code: 'APP-0003' })),
+    );
+    await fixture.whenStable();
+    for (const [name, value] of [
+      ['email', 'dono@teste.com'],
+      ['password', 'Senha123'],
+    ]) {
+      const el = root.querySelector<HTMLInputElement>(`input[name=${name}]`)!;
+      el.value = value;
+      el.dispatchEvent(new Event('input'));
+    }
+    await fixture.whenStable();
+    root.querySelector('form')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(root.textContent).toContain('suspenso pelo Mintly');
+    expect(root.textContent).not.toContain('Não conseguimos entrar com esses dados');
   });
 });

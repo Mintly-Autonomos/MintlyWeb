@@ -158,6 +158,8 @@ export class AuthService {
    * app aberto). O layout confere o perfil de novo e tira a pessoa da tela que ela não pode mais ver.
    */
   readonly conferirPerfil = signal(0);
+  /** Mensagem da API quando o restaurante foi banido pelo Mintly (o login mostra). */
+  readonly suspenso = signal<string | null>(null);
 
   /** Atualiza o perfil (o dono pode ter mudado): vem de /users/me. */
   setAccessLevel(level: AccessLevel): void {
@@ -236,6 +238,13 @@ export class AuthService {
       code?: string;
       message?: string;
     };
+    // Fase 2, parte 6: o restaurante foi banido pelo Mintly com o app aberto — sai e mostra o motivo no login.
+    if (status === 403 && /suspenso pelo Mintly/.test(message ?? '')) {
+      this.suspenso.set(message ?? null);
+      this.clearSession();
+      if (!this.router.url.startsWith('/auth/login')) this.router.navigate(['/auth/login']);
+      return true;
+    }
     if (status === 403 && /Seu perfil/.test(message ?? '')) {
       this.conferirPerfil.update((n) => n + 1);
       return false;

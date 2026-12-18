@@ -18,6 +18,7 @@ describe('Login: caminho para recuperar a senha', () => {
       login,
       forgetSavedAccount: vi.fn(),
       consumeReturnUrl: vi.fn(() => null),
+      suspenso: signal<string | null>(null),
     };
     TestBed.configureTestingModule({
       providers: [provideRouter([]), { provide: AuthService, useValue: auth }],

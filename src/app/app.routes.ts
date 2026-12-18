@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { authGuard, guestGuard, reportsGuard, sessionExpiredGuard } from './guards/auth.guard';
 import { subscriptionGuard } from './guards/subscription.guard';
 import { onboardingGuard } from './guards/onboarding.guard';
+import { plataformaGuard, plataformaGuestGuard } from './guards/plataforma.guard';
 import { environment } from '../environments/environment';
 
 export const routes: Routes = [
@@ -82,6 +83,69 @@ export const routes: Routes = [
     // Vitrine de componentes: só em desenvolvimento (em produção cai na página "não encontrada").
     canMatch: [() => !environment.production],
     loadComponent: () => import('./pages/dev/dev-home.component').then((m) => m.DevHomeComponent),
+  },
+  // Painel do administrador do sistema (fase 2, parte 6): login e sessão próprios, separados dos restaurantes.
+  {
+    path: 'admin/login',
+    title: 'Painel do sistema',
+    canActivate: [plataformaGuestGuard],
+    loadComponent: () =>
+      import('./pages/admin/admin-login.component').then((m) => m.AdminLoginComponent),
+  },
+  {
+    path: 'admin',
+    canActivate: [plataformaGuard],
+    loadComponent: () =>
+      import('./pages/admin/admin-layout.component').then((m) => m.AdminLayoutComponent),
+    children: [
+      { path: '', redirectTo: 'restaurantes', pathMatch: 'full' },
+      {
+        path: 'restaurantes',
+        title: 'Restaurantes · Painel',
+        loadComponent: () =>
+          import('./pages/admin/admin-restaurantes.component').then(
+            (m) => m.AdminRestaurantesComponent,
+          ),
+      },
+      {
+        path: 'restaurantes/:id',
+        title: 'Restaurante · Painel',
+        loadComponent: () =>
+          import('./pages/admin/admin-restaurante.component').then(
+            (m) => m.AdminRestauranteComponent,
+          ),
+      },
+      {
+        path: 'comunicados',
+        title: 'Comunicados · Painel',
+        loadComponent: () =>
+          import('./pages/admin/admin-comunicados.component').then(
+            (m) => m.AdminComunicadosComponent,
+          ),
+      },
+      {
+        path: 'logs',
+        title: 'Logs · Painel',
+        loadComponent: () =>
+          import('./pages/admin/admin-logs.component').then((m) => m.AdminLogsComponent),
+      },
+      {
+        path: 'desempenho',
+        title: 'Tempo das chamadas · Painel',
+        loadComponent: () =>
+          import('./pages/admin/admin-desempenho.component').then(
+            (m) => m.AdminDesempenhoComponent,
+          ),
+      },
+      {
+        path: 'fornecedores',
+        title: 'Fornecedores parceiros · Painel',
+        loadComponent: () =>
+          import('./pages/admin/admin-fornecedores.component').then(
+            (m) => m.AdminFornecedoresComponent,
+          ),
+      },
+    ],
   },
   // Assinatura: exige login, mas NÃO a assinatura (é por aqui que quem não tem assina).
   {
