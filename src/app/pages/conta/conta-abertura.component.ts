@@ -12,6 +12,8 @@ import { AberturaHistoricoComponent } from '../contabilidade/abertura-historico.
  */
 @Component({
   selector: 'app-conta-abertura',
+  // Bloco: o host inline ignora o espaçamento entre as caixas de Minha conta (space-y).
+  host: { class: 'block' },
   standalone: true,
   imports: [AberturaHistoricoComponent],
   template: `
