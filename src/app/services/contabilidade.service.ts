@@ -3,8 +3,10 @@ import { Router } from '@angular/router';
 import type {
   AccountantPublic,
   AccountingDashboard,
+  AccountingOpeningRequest,
   AccountingPendingLink,
   Headers,
+  RestaurantOpeningView,
 } from 'mintly-lib';
 import { environment } from '../../environments/environment';
 import { MintlyClientService } from './mintly-client.service';
@@ -184,6 +186,19 @@ export class ContabilidadeService {
 
   encerrar(linkId: string): Promise<null> {
     return this.call((h) => this.client.end(linkId, h));
+  }
+
+  /** Abertura da empresa do cliente, com o histórico de mudanças. */
+  abertura(restaurantId: string): Promise<RestaurantOpeningView> {
+    return this.call((h) => this.client.opening(restaurantId, h));
+  }
+
+  /** Corrige a abertura do cliente (com motivo; fica no histórico que o dono vê). */
+  salvarAbertura(
+    restaurantId: string,
+    body: AccountingOpeningRequest,
+  ): Promise<RestaurantOpeningView> {
+    return this.call((h) => this.client.saveOpening(restaurantId, body, h));
   }
 
   /** Marca a exportação do mês (some o aviso de "exportação pendente" no painel). */
