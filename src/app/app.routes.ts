@@ -222,6 +222,22 @@ export const routes: Routes = [
       },
     ],
   },
+  // Parte 8b: volta da autorização do Mercado Pago do restaurante (o dono, logado, conclui a conexão).
+  {
+    path: 'mercado-pago',
+    canActivate: [authGuard],
+    loadComponent: () => import('./layout/auth-shell.component').then((m) => m.AuthShellComponent),
+    children: [
+      {
+        path: 'retorno',
+        title: 'Conectando o Mercado Pago',
+        loadComponent: () =>
+          import('./pages/conta/mercado-pago-retorno.component').then(
+            (m) => m.MercadoPagoRetornoComponent,
+          ),
+      },
+    ],
+  },
   // App routes (wrapped in AppLayout — protegidas por authGuard e pela assinatura válida)
   {
     path: '',

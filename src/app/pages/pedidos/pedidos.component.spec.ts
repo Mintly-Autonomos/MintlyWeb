@@ -49,6 +49,7 @@ function render(role: OperationRole, pedidos: Order[] = [pedido()], id = 'a-mesa
     mudarStatus: vi.fn().mockResolvedValue(pedido()),
     chamar: vi.fn().mockResolvedValue(pedido()),
     pagar: vi.fn().mockResolvedValue(pedido()),
+    checkout: vi.fn().mockResolvedValue('https://mp.test/sandbox'),
     lerChamada: vi.fn().mockResolvedValue(null),
     sair: vi.fn().mockResolvedValue(undefined),
     errorMessage: vi.fn((err: { message?: string }) => err?.message ?? 'Erro'),
@@ -247,6 +248,61 @@ describe('Aparelhos de pedidos (/pedidos)', () => {
     await settle();
     expect(q('formas-1')).toBeNull();
     expect(el.textContent).toContain('Em andamento');
+  });
+
+  it('Mercado Pago (8b): a mesa paga o próprio pedido pelo link; pago mostra o comprovante', async () => {
+    const abrir = vi
+      .spyOn(
+        PedidosComponent.prototype as unknown as { abrirLink: (u: string) => void },
+        'abrirLink',
+      )
+      .mockImplementation(() => undefined);
+    const mesa = render('table', [
+      pedido(),
+      pedido({ id: 'o2', number: 2, createdBy: { accessId: 'outra', role: 'table', name: 'T5' } }),
+    ]);
+    await mesa.settle();
+    expect(mesa.q('mercado-pago-1')).not.toBeNull();
+    // A mesa só vê os próprios pedidos, mas mesmo assim o botão não aparece em pedido de outra.
+    expect(mesa.q('mercado-pago-2')).toBeNull();
+    mesa.svc.checkout.mockRejectedValueOnce({
+      message: 'O restaurante ainda não conectou a conta',
+    });
+    mesa.q('mercado-pago-1')!.click();
+    await mesa.settle();
+    expect(mesa.q('erro')!.textContent).toContain('ainda não conectou');
+    mesa.q('mercado-pago-1')!.click();
+    await mesa.settle();
+    expect(mesa.svc.checkout).toHaveBeenCalledWith('o1');
+    expect(abrir).toHaveBeenCalledWith('https://mp.test/sandbox');
+    TestBed.resetTestingModule();
+
+    const cozinha = render('kitchen', [pedido()], 'a-coz');
+    await cozinha.settle();
+    expect(cozinha.q('mercado-pago-1')).toBeNull();
+    TestBed.resetTestingModule();
+
+    const pago = render(
+      'waiter',
+      [
+        pedido({
+          status: 'ready',
+          paid: {
+            method: 'mercadopago',
+            at: new Date(),
+            byName: 'Mercado Pago',
+            movementId: 'm',
+            receipt: '555',
+          },
+        }),
+      ],
+      'a-gar',
+    );
+    await pago.settle();
+    expect(pago.el.textContent).toContain('Pago · Mercado Pago');
+    expect(pago.q('comprovante-1')!.textContent).toContain('555');
+    expect(pago.q('mercado-pago-1')).toBeNull();
+    abrir.mockRestore();
   });
 
   it('sino: mostra as chamadas e marca como lida; sair encerra', async () => {

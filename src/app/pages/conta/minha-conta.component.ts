@@ -31,6 +31,7 @@ import { ExportacaoService } from '../../services/exportacao.service';
 import { ContaContabilidadeComponent } from './conta-contabilidade.component';
 import { ContaAberturaComponent } from './conta-abertura.component';
 import { ContaPedidosComponent } from './conta-pedidos.component';
+import { ContaMercadoPagoComponent } from './conta-mercado-pago.component';
 import { apiErrorInfo } from '../../shared/api-error';
 import { apiErrorMessage, isNoResponseError } from '../../shared/api-error-message';
 
@@ -80,6 +81,7 @@ type Secao =
     ContaContabilidadeComponent,
     ContaAberturaComponent,
     ContaPedidosComponent,
+    ContaMercadoPagoComponent,
   ],
   templateUrl: './minha-conta.component.html',
 })

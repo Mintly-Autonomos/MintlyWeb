@@ -5,13 +5,14 @@ import {
   OPERATION_ROLE_LABEL,
   ORDER_ITEMS_MAX,
   ORDER_NOTE_MAX,
-  ORDER_PAYMENT_LABEL,
+  ORDER_PAID_LABEL,
   ORDER_PAYMENT_METHODS,
   ORDER_POLL_SECONDS,
   ORDER_STATUS_LABEL,
   canCreateOrder,
   canManageOrders,
   canMarkPaid,
+  canStartCheckout,
   nextOrderStatuses,
   orderTotal,
 } from 'mintly-lib';
@@ -19,6 +20,7 @@ import type {
   OperationCall,
   OperationMenuItem,
   Order,
+  OrderPaidMethod,
   OrderPaymentMethod,
   OrderStatus,
 } from 'mintly-lib';
@@ -417,6 +419,13 @@ export function hora(d: string | Date): string {
               >
                 Pago · {{ pagamentoLabel(o.paid.method) }}
               </span>
+              @if (o.paid.receipt) {
+                <span
+                  class="text-[11.5px] text-muted-foreground tabular-nums"
+                  [attr.data-testid]="'comprovante-' + o.number"
+                  >Comprovante {{ o.paid.receipt }}</span
+                >
+              }
             }
           </div>
         </div>
@@ -549,6 +558,17 @@ export function hora(d: string | Date): string {
                 Chamar {{ o.createdBy.name }}
               </button>
             }
+            @if (podeLinkMp(o)) {
+              <button
+                type="button"
+                (click)="pagarMercadoPago(o)"
+                [disabled]="ocupado()"
+                class="h-9 px-3 rounded-full text-sm font-semibold bg-mint text-primary-foreground cursor-pointer disabled:opacity-50"
+                [attr.data-testid]="'mercado-pago-' + o.number"
+              >
+                Pagar com Mercado Pago
+              </button>
+            }
             @if (podePagar() && !o.paid && o.status !== 'cancelled') {
               <button
                 type="button"
@@ -658,8 +678,14 @@ export class PedidosComponent implements OnInit, OnDestroy {
     return ORDER_STATUS_LABEL[s];
   }
 
-  protected pagamentoLabel(m: OrderPaymentMethod): string {
-    return ORDER_PAYMENT_LABEL[m];
+  protected pagamentoLabel(m: OrderPaidMethod): string {
+    return ORDER_PAID_LABEL[m];
+  }
+
+  /** Parte 8b: link do Mercado Pago do restaurante. A mesa só no próprio pedido; garçom e caixa, em qualquer um. */
+  protected podeLinkMp(o: Order): boolean {
+    if (o.paid || o.status === 'cancelled' || !canStartCheckout(this.role())) return false;
+    return this.role() !== 'table' || this.meu(o);
   }
 
   protected corStatus(s: OrderStatus): string {
@@ -809,6 +835,26 @@ export class PedidosComponent implements OnInit, OnDestroy {
 
   async pagar(o: Order, m: OrderPaymentMethod): Promise<void> {
     if (await this.agir(() => this.svc.pagar(o.id, m))) this.pagando.set(null);
+  }
+
+  /**
+   * Abre o pagamento do Mercado Pago nesta tela; ao terminar, o Mercado Pago volta para /pedidos. O pedido só vira
+   * pago quando o Mercado Pago avisa a API (a consulta a cada 5 s mostra o comprovante).
+   */
+  async pagarMercadoPago(o: Order): Promise<void> {
+    this.erro.set(null);
+    this.ocupado.set(true);
+    try {
+      this.abrirLink(await this.svc.checkout(o.id));
+    } catch (err) {
+      this.erro.set(this.svc.errorMessage(err));
+      this.ocupado.set(false);
+    }
+  }
+
+  /** Separado para os testes. */
+  protected abrirLink(url: string): void {
+    window.location.assign(url);
   }
 
   async lerChamada(c: OperationCall): Promise<void> {

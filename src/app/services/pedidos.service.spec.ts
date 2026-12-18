@@ -30,6 +30,7 @@ describe('PedidosService (sessão do aparelho de pedidos)', () => {
       setStatus: vi.fn().mockResolvedValue({ payload: { id: 'o1' } }),
       call: vi.fn().mockResolvedValue({ payload: { id: 'o1' } }),
       pay: vi.fn().mockResolvedValue({ payload: { id: 'o1' } }),
+      checkout: vi.fn().mockResolvedValue({ payload: { checkoutUrl: 'https://mp.test/x' } }),
       calls: vi.fn().mockResolvedValue({ payload: [] }),
       readCall: vi.fn().mockResolvedValue({ payload: null }),
     };
@@ -96,6 +97,8 @@ describe('PedidosService (sessão do aparelho de pedidos)', () => {
     );
     await svc.pagar('o1', 'pix');
     expect(operationClient.pay).toHaveBeenCalledWith('o1', { method: 'pix' }, expect.anything());
+    expect(await svc.checkout('o1')).toBe('https://mp.test/x');
+    expect(operationClient.checkout).toHaveBeenCalledWith('o1', expect.anything());
     expect(await svc.foto('m1')).toBe('data:x');
     await svc.cardapio();
     await svc.pedidos();
