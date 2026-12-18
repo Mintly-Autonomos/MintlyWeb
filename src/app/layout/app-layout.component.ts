@@ -266,7 +266,7 @@ export const ehTelaDeRelatorio = (url: string): boolean =>
               data-tour="ajuda"
               class="h-10 w-10 rounded-full border border-border grid place-items-center hover:bg-muted cursor-pointer"
             >
-              <app-icon name="help_outline" [style]="{ fontSize: '20px' }" />
+              <app-icon name="help_outline" class="flex" [style]="{ fontSize: '20px' }" />
             </button>
             <button
               (click)="theme.toggleTheme()"
@@ -286,7 +286,7 @@ export const ehTelaDeRelatorio = (url: string): boolean =>
                 [attr.aria-expanded]="notificationsOpen()"
                 class="h-10 w-10 rounded-full border border-border grid place-items-center hover:bg-muted transition relative cursor-pointer"
               >
-                <app-icon name="notifications" [style]="{ fontSize: '20px' }" />
+                <app-icon name="notifications" class="flex" [style]="{ fontSize: '20px' }" />
                 @if (notifications.count() > 0) {
                   <span
                     class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-mint text-primary-foreground text-[10px] font-bold grid place-items-center ring-2 ring-background"
@@ -388,6 +388,7 @@ export const ehTelaDeRelatorio = (url: string): boolean =>
                 </div>
                 <app-icon
                   name="expand_more"
+                  class="flex"
                   [style]="{ fontSize: '18px' }"
                   className="text-muted-foreground"
                 />
