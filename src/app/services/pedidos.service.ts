@@ -191,6 +191,11 @@ export class PedidosService {
     return this.call((h) => this.client.pay(orderId, { method: metodo }, h));
   }
 
+  /** Parte 8b: link do Mercado Pago do restaurante para este pedido. */
+  async checkout(orderId: string): Promise<string> {
+    return (await this.call((h) => this.client.checkout(orderId, h))).checkoutUrl;
+  }
+
   chamadas(): Promise<OperationCall[]> {
     return this.call((h) => this.client.calls(h));
   }

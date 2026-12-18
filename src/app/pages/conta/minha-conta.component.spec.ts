@@ -141,6 +141,15 @@ describe('MinhaContaComponent', () => {
           provide: ContaPedidosService,
           useValue: {
             ver: vi.fn(() => Promise.resolve({ code: 'RST-ABC234', accesses: [], settings: null })),
+            mercadoPago: vi.fn(() =>
+              Promise.resolve({
+                available: false,
+                connected: false,
+                mpUserId: null,
+                connectedAt: null,
+                liveMode: null,
+              }),
+            ),
           },
         },
         {

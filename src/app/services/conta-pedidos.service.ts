@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import type {
   Headers,
+  MercadoPagoConnectionView,
   OperationAccessCreateRequest,
   OperationAccessWithPin,
   RestaurantOperationView,
@@ -67,5 +68,33 @@ export class ContaPedidosService {
 
   salvarConfiguracao(accountId: string, categoryId: string): Promise<RestaurantOperationView> {
     return this.call((h) => this.client.saveSettings({ accountId, categoryId }, h));
+  }
+
+  /** Parte 8b: a conta do Mercado Pago do restaurante (o token nunca vem para o navegador). */
+  mercadoPago(): Promise<MercadoPagoConnectionView> {
+    if (environment.useMocks) {
+      return Promise.resolve({
+        available: false,
+        connected: false,
+        mpUserId: null,
+        connectedAt: null,
+        liveMode: null,
+      });
+    }
+    return this.call((h) => this.client.mercadoPago(h));
+  }
+
+  /** Endereço da autorização no Mercado Pago (o site leva o dono até lá). */
+  async mercadoPagoUrl(): Promise<string> {
+    return (await this.call((h) => this.client.mercadoPagoConnectUrl(h))).url;
+  }
+
+  /** Conclui a conexão com o `code` e o `state` que o Mercado Pago devolveu ao site. */
+  conectarMercadoPago(code: string, state: string): Promise<MercadoPagoConnectionView> {
+    return this.call((h) => this.client.mercadoPagoConnect({ code, state }, h));
+  }
+
+  desconectarMercadoPago(): Promise<MercadoPagoConnectionView> {
+    return this.call((h) => this.client.mercadoPagoDisconnect(h));
   }
 }
