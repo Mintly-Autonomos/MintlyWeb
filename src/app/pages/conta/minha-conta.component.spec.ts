@@ -52,6 +52,7 @@ describe('MinhaContaComponent', () => {
     const membros = signal<Membro[]>(over.membros ?? []);
     const exclusaoPedidaEm = signal<string | null>(over.exclusaoEm ?? null);
     const equipe = signal(over.equipe ?? null);
+    const regiao = signal<{ uf: string; city: string } | null>(null);
     const abertura = signal<{ inicio: string; faturamentoAntes: { mes: string; valor: number }[] }>(
       {
         inicio: '',
@@ -69,6 +70,10 @@ describe('MinhaContaComponent', () => {
           Promise.resolve(abertura.set(a)),
       ),
       exclusaoPedidaEm,
+      regiao,
+      salvarRegiao: vi.fn((r: { uf: string; city: string } | null) =>
+        Promise.resolve(regiao.set(r)),
+      ),
       salvarEquipe: vi.fn((l: { nome: string; horasSemana: number }[]) =>
         Promise.resolve(equipe.set(l)),
       ),
@@ -347,6 +352,24 @@ describe('MinhaContaComponent', () => {
       await type('abertura-mes-1', '2025-10');
       await type('abertura-valor-1', '100');
       expect(q<HTMLButtonElement>('abertura-salvar')!.disabled).toBe(true);
+    });
+
+    it('cidade: precisa de UF e cidade; salva sem espaços sobrando e pode ser removida', async () => {
+      const { q, svc, type, click, fixture } = await naAbaRestaurante();
+      expect(q<HTMLButtonElement>('salvar-regiao')!.disabled).toBe(true);
+      expect(q('remover-regiao')).toBeNull();
+      await type('campo-cidade', '  São José   dos Campos ');
+      expect(q<HTMLButtonElement>('salvar-regiao')!.disabled).toBe(true);
+      const uf = q<HTMLSelectElement>('campo-uf')!;
+      uf.value = 'SP';
+      uf.dispatchEvent(new Event('change'));
+      await fixture.whenStable();
+      fixture.detectChanges();
+      await click('salvar-regiao');
+      expect(svc.salvarRegiao).toHaveBeenCalledWith({ uf: 'SP', city: 'São José dos Campos' });
+      await click('remover-regiao');
+      expect(svc.salvarRegiao).toHaveBeenLastCalledWith(null);
+      expect(q<HTMLInputElement>('campo-cidade')!.value).toBe('');
     });
 
     it('o nome só pode ser salvo depois de mudar, e salva', async () => {

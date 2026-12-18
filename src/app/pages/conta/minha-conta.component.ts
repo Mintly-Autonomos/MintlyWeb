@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { AuthService } from '../../services/auth.service';
 import {
+  BRAZIL_UFS,
   MEMBER_INVITE_EXPIRY_DAYS,
   SUBSCRIPTION_MEMBER_LIMIT,
   SUBSCRIPTION_TIER_LABEL,
@@ -19,6 +20,7 @@ import {
   TEAM_MAX_WEEKLY_HOURS,
   memberLimitForTier,
 } from 'mintly-lib';
+import type { BrazilUf } from 'mintly-lib';
 import { IconComponent } from '../../shared/icon.component';
 import { ContaService, Membro, PerfilMembro } from '../../services/conta.service';
 import { AVATAR_ACCEPT, readAvatarFile } from '../../shared/avatar-file';
@@ -55,6 +57,7 @@ type Secao =
   | 'restaurante'
   | 'equipe'
   | 'abertura'
+  | 'regiao'
   | 'membro'
   | 'exclusao'
   | 'exportar'
@@ -124,6 +127,20 @@ export class MinhaContaComponent {
 
   // Restaurante
   protected nomeRest = signal('');
+  /** Fase 2: cidade do restaurante (UF e nome). */
+  protected readonly UFS = BRAZIL_UFS;
+  protected regiaoUf = signal('');
+  protected regiaoCidade = signal('');
+  protected regiaoMudou = computed(() => {
+    const atual = this.svc.regiao();
+    return (
+      this.regiaoUf() !== (atual?.uf ?? '') || this.regiaoCidade().trim() !== (atual?.city ?? '')
+    );
+  });
+  protected regiaoSalva = computed(() => this.svc.regiao() !== null);
+  protected regiaoValida = computed(
+    () => !!this.regiaoUf() && this.regiaoCidade().trim().length >= 2,
+  );
   /** T2: abertura da empresa e faturamento antes do Mintly (valores como texto do campo de dinheiro). */
   protected readonly REVENUE_BEFORE_MINTLY_MAX = REVENUE_BEFORE_MINTLY_MAX;
   protected readonly mesAtual = localISOMonth();
@@ -319,6 +336,7 @@ export class MinhaContaComponent {
       if (this.ehDono()) {
         await Promise.all([this.svc.carregarRestaurante(), this.svc.carregarMembros()]);
         this.nomeRest.set(this.restaurante());
+        this.resetRegiao();
         this.resetEquipe();
         this.resetAbertura();
       }
@@ -501,6 +519,35 @@ export class MinhaContaComponent {
       this.toast.success('Equipe salva.');
     } catch (err) {
       this.falha('equipe', err, 'Não foi possível salvar a equipe.');
+    } finally {
+      this.ocupado.set(null);
+    }
+  }
+
+  private resetRegiao(): void {
+    const r = this.svc.regiao();
+    this.regiaoUf.set(r?.uf ?? '');
+    this.regiaoCidade.set(r?.city ?? '');
+  }
+
+  /** Fase 2: salva (ou, com `remover`, apaga) a cidade do restaurante. */
+  async salvarRegiao(remover = false): Promise<void> {
+    if (!remover && (!this.regiaoValida() || !this.regiaoMudou())) return;
+    this.ocupado.set('regiao');
+    this.limpar('regiao');
+    try {
+      await this.svc.salvarRegiao(
+        remover
+          ? null
+          : {
+              uf: this.regiaoUf() as BrazilUf,
+              city: this.regiaoCidade().trim().replace(/\s+/g, ' '),
+            },
+      );
+      this.resetRegiao();
+      this.toast.success(remover ? 'Cidade removida.' : 'Cidade do restaurante salva.');
+    } catch (err) {
+      this.falha('regiao', err, 'Não foi possível salvar a cidade.');
     } finally {
       this.ocupado.set(null);
     }

@@ -104,7 +104,7 @@ describe('AppLayoutComponent — menu no celular', () => {
     const dlg = gaveta(el);
     expect(dlg).not.toBeNull();
     const nomes = Array.from(dlg!.querySelectorAll('nav a')).map((a) => a.textContent);
-    expect(nomes.length).toBe(12);
+    expect(nomes.length).toBe(13);
     expect(nomes.join(' ')).toContain('Insumos');
     expect(nomes.join(' ')).toContain('Movimentações');
     expect(nomes.join(' ')).toContain('Cardápio');
@@ -212,7 +212,7 @@ describe('AppLayoutComponent — menu em grupos', () => {
     expect(grupo('acompanhar')!.textContent!.trim()).toBe('Acompanhar e decidir');
     expect(grupo('estoque')!.textContent!.trim()).toBe('Estoque');
     expect(grupo('configuracao')!.textContent!.trim()).toBe('Configuração');
-    expect(itensDe('estoque')).toEqual(['Despensa', 'Insumos']);
+    expect(itensDe('estoque')).toEqual(['Despensa', 'Compras inteligentes', 'Insumos']);
     expect(itensDe('acompanhar')).toEqual([
       'Visão Geral',
       'Fluxo de Caixa',
