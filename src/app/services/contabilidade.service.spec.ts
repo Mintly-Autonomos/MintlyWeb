@@ -31,6 +31,8 @@ describe('ContabilidadeService (painel do escritório de contabilidade)', () => 
       decline: vi.fn().mockResolvedValue({ payload: null }),
       end: vi.fn().mockResolvedValue({ payload: null }),
       recordExport: vi.fn().mockResolvedValue({ payload: null }),
+      opening: vi.fn().mockResolvedValue({ payload: { activityStart: '2025-03' } }),
+      saveOpening: vi.fn().mockResolvedValue({ payload: { activityStart: '2025-04' } }),
       enter: vi.fn().mockResolvedValue({
         payload: {
           accessToken: 'rat',
@@ -141,6 +143,17 @@ describe('ContabilidadeService (painel do escritório de contabilidade)', () => 
     expect(accountingClient.decline).toHaveBeenCalledWith('l2', h);
     expect(accountingClient.end).toHaveBeenCalledWith('l3', h);
     expect(accountingClient.recordExport).toHaveBeenCalledWith('r1', { month: '2026-11' }, h);
+  });
+
+  it('abertura da empresa: lê e corrige com o token do painel', async () => {
+    const { svc, accountingClient } = create();
+    await svc.login('ana@escritorio.test', 'segredo');
+    const h = { env: 'staging', authorization: 'Bearer at1' };
+    expect((await svc.abertura('r1')).activityStart).toBe('2025-03');
+    const body = { activityStart: '2025-04', revenueBeforeMintly: [], reason: 'Contrato social' };
+    expect((await svc.salvarAbertura('r1', body)).activityStart).toBe('2025-04');
+    expect(accountingClient.opening).toHaveBeenCalledWith('r1', h);
+    expect(accountingClient.saveOpening).toHaveBeenCalledWith('r1', body, h);
   });
 
   it('entrar no restaurante abre a sessão só de leitura com o nome do escritório e vai à Visão geral', async () => {

@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import type { AccountingClientRow, AccountingDashboard, AccountingPendingLink } from 'mintly-lib';
 import { ACCOUNTING_FIRST_MONTHS } from 'mintly-lib';
 import { LogoComponent } from '../../shared/logo.component';
+import { ContabilidadeAberturaComponent } from './contabilidade-abertura.component';
 import { ContabilidadeService } from '../../services/contabilidade.service';
 import { fmtMonthShort } from '../../shared/format';
 import { BOTAO, BOTAO_LEVE, BOTAO_PERIGO, CAMPO } from '../admin/admin-ui';
@@ -22,7 +23,7 @@ import {
 @Component({
   selector: 'app-contabilidade-painel',
   standalone: true,
-  imports: [FormsModule, LogoComponent],
+  imports: [FormsModule, LogoComponent, ContabilidadeAberturaComponent],
   template: `
     <div class="min-h-screen bg-background">
       <header class="border-b border-border bg-card">
@@ -246,10 +247,28 @@ import {
                 } @else {
                   <p class="text-[12px] text-mint">Tudo em dia.</p>
                 }
-                <p class="text-[12px] text-muted-foreground">
-                  Comissão: {{ taxaComissao(c.commission) }} · Total
-                  {{ centavos(c.commission.totalCents) }}
-                </p>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <p class="text-[12px] text-muted-foreground">
+                    Comissão: {{ taxaComissao(c.commission) }} · Total
+                    {{ centavos(c.commission.totalCents) }}
+                  </p>
+                  <button
+                    type="button"
+                    [class]="botaoLeve"
+                    [attr.aria-expanded]="aberturaAberta() === c.restaurantId"
+                    [attr.data-testid]="'abrir-abertura-' + c.restaurantId"
+                    (click)="alternarAbertura(c.restaurantId)"
+                  >
+                    {{
+                      aberturaAberta() === c.restaurantId
+                        ? 'Fechar abertura'
+                        : 'Abertura da empresa'
+                    }}
+                  </button>
+                </div>
+                @if (aberturaAberta() === c.restaurantId) {
+                  <app-contabilidade-abertura [restaurantId]="c.restaurantId" />
+                }
               </article>
             }
           </section>
@@ -279,6 +298,8 @@ export class ContabilidadePainelComponent implements OnInit {
   protected erro = signal<string | null>(null);
   protected aviso = signal<string | null>(null);
   protected encerrando = signal<string | null>(null);
+  /** Cliente com a abertura da empresa aberta para correção (um por vez). */
+  protected aberturaAberta = signal<string | null>(null);
   protected codigo = '';
 
   private maiorMes = computed(() =>
@@ -321,6 +342,10 @@ export class ContabilidadePainelComponent implements OnInit {
     } finally {
       this.ocupado.set(false);
     }
+  }
+
+  protected alternarAbertura(restaurantId: string): void {
+    this.aberturaAberta.update((atual) => (atual === restaurantId ? null : restaurantId));
   }
 
   async pedir(): Promise<void> {

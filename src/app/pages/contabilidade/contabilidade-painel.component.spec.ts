@@ -69,6 +69,9 @@ function render(over: Partial<Record<keyof ContabilidadeService, unknown>> = {})
     recusar: vi.fn(() => Promise.resolve(null)),
     encerrar: vi.fn(() => Promise.resolve(null)),
     entrarNoRestaurante: vi.fn(() => Promise.resolve()),
+    abertura: vi.fn(() =>
+      Promise.resolve({ activityStart: '2026-06', revenueBeforeMintly: [], history: [] }),
+    ),
     logout: vi.fn(),
     errorMessage: (_e: unknown, f = 'Erro') => f,
     ...over,
@@ -160,6 +163,20 @@ describe('ContabilidadePainelComponent', () => {
     botao(cantina(), 'Confirmar: parar de atender').click();
     await settle();
     expect(svc.encerrar).toHaveBeenCalledWith('l1');
+  });
+
+  it('abre e fecha a abertura da empresa de um cliente por vez', async () => {
+    const { el, settle, svc, botao } = render();
+    await settle();
+    const cantina = () => el.querySelector('[data-testid="cliente-r1"]')!;
+    expect(el.querySelector('app-contabilidade-abertura')).toBeNull();
+    botao(cantina(), 'Abertura da empresa').click();
+    await settle();
+    expect(svc.abertura).toHaveBeenCalledWith('r1');
+    expect(cantina().querySelector('app-contabilidade-abertura')).not.toBeNull();
+    botao(cantina(), 'Fechar abertura').click();
+    await settle();
+    expect(el.querySelector('app-contabilidade-abertura')).toBeNull();
   });
 
   it('erro ao carregar aparece na tela', async () => {

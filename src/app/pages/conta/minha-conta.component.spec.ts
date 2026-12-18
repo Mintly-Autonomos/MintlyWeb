@@ -54,22 +54,11 @@ describe('MinhaContaComponent', () => {
     const exclusaoPedidaEm = signal<string | null>(over.exclusaoEm ?? null);
     const equipe = signal(over.equipe ?? null);
     const regiao = signal<{ uf: string; city: string } | null>(null);
-    const abertura = signal<{ inicio: string; faturamentoAntes: { mes: string; valor: number }[] }>(
-      {
-        inicio: '',
-        faturamentoAntes: [],
-      },
-    );
     const svc = {
       dados,
       restaurante,
       membros,
       equipe,
-      abertura,
-      salvarAbertura: vi.fn(
-        (a: { inicio: string; faturamentoAntes: { mes: string; valor: number }[] }) =>
-          Promise.resolve(abertura.set(a)),
-      ),
       exclusaoPedidaEm,
       regiao,
       salvarRegiao: vi.fn((r: { uf: string; city: string } | null) =>
@@ -107,6 +96,27 @@ describe('MinhaContaComponent', () => {
     };
     const contabilidade = {
       ver: vi.fn(() => Promise.resolve({ code: 'RST-ABC234', active: null, pending: [] })),
+      abertura: vi.fn(() =>
+        Promise.resolve({
+          activityStart: '2025-03',
+          revenueBeforeMintly: [{ month: '2025-02', amount: 42000 }],
+          history: [
+            {
+              id: 'h1',
+              at: new Date('2026-12-01T15:00:00Z'),
+              source: 'accountant',
+              firmName: 'Contábil Sol',
+              byName: 'Rita',
+              before: { activityStart: '2026-11', revenueBeforeMintly: [] },
+              after: {
+                activityStart: '2025-03',
+                revenueBeforeMintly: [{ month: '2025-02', amount: 42000 }],
+              },
+              reason: 'Data do contrato social',
+            },
+          ],
+        }),
+      ),
     };
     const currentUser = signal<{ avatarDataUrl?: string } | null>({ avatarDataUrl: over.foto });
     const auth = {
@@ -332,31 +342,16 @@ describe('MinhaContaComponent', () => {
       expect(q<HTMLButtonElement>('equipe-salvar')!.disabled).toBe(false);
     });
 
-    it('abertura (reteste 22/11, T2): mês de abertura e faturamento antes do Mintly, salvos juntos', async () => {
-      const { q, svc, type, click } = await naAbaRestaurante();
-      expect(q<HTMLButtonElement>('abertura-salvar')!.disabled).toBe(true);
-      await type('abertura-inicio', '2024-03');
-      await click('abertura-adicionar');
-      await type('abertura-mes-0', '2025-10');
-      // Campo de dinheiro: cada dígito entra pelos centavos.
-      await type('abertura-valor-0', '4200000');
-      expect(q<HTMLInputElement>('abertura-valor-0')!.value).toBe('42.000,00');
-      await click('abertura-salvar');
-      expect(svc.salvarAbertura).toHaveBeenCalledWith({
-        inicio: '2024-03',
-        faturamentoAntes: [{ mes: '2025-10', valor: 42000 }],
-      });
-    });
-
-    it('abertura: mês repetido bloqueia o salvar', async () => {
-      const { q, type, click } = await naAbaRestaurante();
-      await click('abertura-adicionar');
-      await type('abertura-mes-0', '2025-10');
-      await type('abertura-valor-0', '100');
-      await click('abertura-adicionar');
-      await type('abertura-mes-1', '2025-10');
-      await type('abertura-valor-1', '100');
-      expect(q<HTMLButtonElement>('abertura-salvar')!.disabled).toBe(true);
+    it('abertura da empresa: só leitura, com o valor do escritório e o histórico', async () => {
+      const { q, settle } = await naAbaRestaurante();
+      await settle();
+      expect(q('abertura-mes')!.textContent).toContain('Março/2025');
+      expect(q('abertura-meses')!.textContent).toContain('Fevereiro/2025');
+      expect(q('abertura-historico')!.textContent).toContain('Rita (Contábil Sol) corrigiu');
+      expect(q('abertura-historico')!.textContent).toContain('Motivo: Data do contrato social');
+      // Nada para editar nem salvar.
+      expect(q('abertura-salvar')).toBeNull();
+      expect(q('secao-abertura')!.querySelector('input')).toBeNull();
     });
 
     it('cidade: precisa de UF e cidade; salva sem espaços sobrando e pode ser removida', async () => {
