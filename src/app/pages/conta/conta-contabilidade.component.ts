@@ -11,6 +11,8 @@ import { fmtShortDate } from '../../shared/format';
  */
 @Component({
   selector: 'app-conta-contabilidade',
+  // Bloco: o host inline ignora o espaçamento entre as caixas de Minha conta (space-y).
+  host: { class: 'block' },
   standalone: true,
   imports: [FormsModule],
   template: `
