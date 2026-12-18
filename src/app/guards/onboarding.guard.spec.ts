@@ -15,7 +15,10 @@ describe('onboardingGuard', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        { provide: AuthService, useValue: { isAuthenticated: () => loggedIn } },
+        {
+          provide: AuthService,
+          useValue: { isAuthenticated: () => loggedIn, ehEscritorio: () => false },
+        },
         { provide: RestauranteService, useValue: { isOnboardingPending } },
       ],
     });

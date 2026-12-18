@@ -29,6 +29,7 @@ import { ToggleComponent } from '../../shared/toggle.component';
 import { ModalComponent } from '../../shared/modal.component';
 import { ToastService } from '../../shared/toast.service';
 import { ExportacaoService } from '../../services/exportacao.service';
+import { ContaContabilidadeComponent } from './conta-contabilidade.component';
 import { apiErrorInfo } from '../../shared/api-error';
 import { apiErrorMessage, isNoResponseError } from '../../shared/api-error-message';
 
@@ -73,7 +74,13 @@ import { localISOMonth } from '../../shared/format';
 @Component({
   selector: 'app-minha-conta',
   standalone: true,
-  imports: [ModalComponent, ChipComponent, ToggleComponent, IconComponent],
+  imports: [
+    ModalComponent,
+    ChipComponent,
+    ToggleComponent,
+    IconComponent,
+    ContaContabilidadeComponent,
+  ],
   templateUrl: './minha-conta.component.html',
 })
 export class MinhaContaComponent {

@@ -79,9 +79,12 @@ export class ExportacaoService {
       this.call((h) => c.restaurantClient.me({}, h)).then(
         (r) => (r.payload?.restaurant ?? null) as RestauranteBruto | null,
       ),
-      this.call((h) => c.restaurantClient.listMembers(h)).then(
-        (r) => (r.payload ?? []) as MembroBruto[],
-      ),
+      // O escritório de contabilidade não vê a equipe (fase 2, parte 7): a aba sai vazia.
+      this.auth.ehEscritorio()
+        ? Promise.resolve([] as MembroBruto[])
+        : this.call((h) => c.restaurantClient.listMembers(h)).then(
+            (r) => (r.payload ?? []) as MembroBruto[],
+          ),
       this.todas<ContaBruta>(
         (page, h) =>
           c.financialAccountClient.findAll({ page, size: TAMANHO }, h) as Promise<{

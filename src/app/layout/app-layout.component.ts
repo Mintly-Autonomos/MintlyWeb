@@ -23,6 +23,9 @@ import { AVATAR_ACCEPT, readAvatarFile } from '../shared/avatar-file';
 import { fmtEndsAt, tierLabel } from '../pages/assinatura/assinatura.format';
 import { MinhaContaComponent } from '../pages/conta/minha-conta.component';
 import { ContaService } from '../services/conta.service';
+import { ContabilidadeService, mesAnterior } from '../services/contabilidade.service';
+import { ExportacaoService } from '../services/exportacao.service';
+import { apiErrorMessage } from '../shared/api-error-message';
 
 /** `report`: relatório; o perfil Operação (E.3) não vê. */
 /**
@@ -275,7 +278,7 @@ export const ehTelaDeRelatorio = (url: string): boolean =>
                 [style]="{ fontSize: '20px' }"
               />
             </button>
-            <div class="relative" data-tour="notificacoes">
+            <div class="relative" data-tour="notificacoes" [class.hidden]="auth.ehEscritorio()">
               <button
                 type="button"
                 (click)="notificationsOpen.set(!notificationsOpen())"
@@ -402,6 +405,7 @@ export const ehTelaDeRelatorio = (url: string): boolean =>
                     role="menuitem"
                     (click)="abrirConta()"
                     class="w-full flex items-center gap-3 px-4 py-2.5 text-[13.5px] hover:bg-muted text-left cursor-pointer"
+                    [class.hidden]="auth.ehEscritorio()"
                     data-testid="menu-minha-conta"
                   >
                     <app-icon name="manage_accounts" [style]="{ fontSize: '19px' }" />
@@ -412,6 +416,7 @@ export const ehTelaDeRelatorio = (url: string): boolean =>
                     role="menuitem"
                     (click)="pickAvatar()"
                     class="w-full flex items-center gap-3 px-4 py-2.5 text-[13.5px] hover:bg-muted text-left cursor-pointer"
+                    [class.hidden]="auth.ehEscritorio()"
                   >
                     <app-icon name="photo_camera" [style]="{ fontSize: '19px' }" />
                     {{ userAvatar ? 'Trocar foto' : 'Adicionar foto' }}
@@ -445,15 +450,28 @@ export const ehTelaDeRelatorio = (url: string): boolean =>
                       </span>
                     </a>
                   }
-                  <div class="my-1.5 border-t border-border"></div>
-                  <a
-                    routerLink="/auth/logout"
-                    role="menuitem"
-                    class="flex items-center gap-3 px-4 py-2.5 text-[13.5px] hover:bg-muted no-underline text-foreground"
-                  >
-                    <app-icon name="logout" [style]="{ fontSize: '19px' }" />
-                    Sair da conta
-                  </a>
+                  @if (auth.ehEscritorio()) {
+                    <button
+                      type="button"
+                      role="menuitem"
+                      (click)="voltarAoPainel()"
+                      class="w-full flex items-center gap-3 px-4 py-2.5 text-[13.5px] hover:bg-muted text-left cursor-pointer"
+                      data-testid="menu-voltar-painel"
+                    >
+                      <app-icon name="arrow_back" [style]="{ fontSize: '19px' }" />
+                      Voltar ao painel do escritório
+                    </button>
+                  } @else {
+                    <div class="my-1.5 border-t border-border"></div>
+                    <a
+                      routerLink="/auth/logout"
+                      role="menuitem"
+                      class="flex items-center gap-3 px-4 py-2.5 text-[13.5px] hover:bg-muted no-underline text-foreground"
+                    >
+                      <app-icon name="logout" [style]="{ fontSize: '19px' }" />
+                      Sair da conta
+                    </a>
+                  }
                 </div>
               }
               <input
@@ -466,6 +484,42 @@ export const ehTelaDeRelatorio = (url: string): boolean =>
             </div>
           </div>
         </header>
+
+        <!-- Fase 2, parte 7: o escritório de contabilidade consultando o restaurante (só leitura). -->
+        @if (auth.ehEscritorio()) {
+          <div
+            class="border-b border-border bg-mint/10 px-4 md:px-10 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px]"
+            data-testid="faixa-escritorio"
+          >
+            <app-icon name="visibility" [style]="{ fontSize: '18px' }" />
+            <span class="min-w-0">
+              <strong>{{ auth.currentUser()?.nome }}</strong> consultando
+              <strong>{{ auth.currentUser()?.empresa }}</strong>
+              <span class="text-muted-foreground"> · só leitura</span>
+            </span>
+            <div class="ml-auto flex items-center gap-2">
+              <button
+                type="button"
+                (click)="exportarComoEscritorio()"
+                [disabled]="exportando()"
+                class="h-8 px-3 inline-flex items-center gap-1.5 rounded-full border border-border bg-card text-[12.5px] font-semibold hover:bg-muted cursor-pointer disabled:opacity-50 disabled:cursor-wait"
+                data-testid="escritorio-exportar"
+              >
+                <app-icon name="download" [style]="{ fontSize: '16px' }" />
+                {{ exportando() ? 'Preparando…' : 'Baixar planilha' }}
+              </button>
+              <button
+                type="button"
+                (click)="voltarAoPainel()"
+                class="h-8 px-3 inline-flex items-center gap-1.5 rounded-full bg-mint text-primary-foreground text-[12.5px] font-semibold hover:opacity-90 cursor-pointer"
+                data-testid="escritorio-voltar"
+              >
+                <app-icon name="arrow_back" [style]="{ fontSize: '16px' }" />
+                Voltar ao painel
+              </button>
+            </div>
+          </div>
+        }
 
         <!-- Fora do <header>: o backdrop-filter dele viraria o bloco do "fixed" e o modal ficaria preso na barra. -->
         @if (contaAberta()) {
@@ -487,9 +541,13 @@ export class AppLayoutComponent implements OnInit {
   private tour = inject(TourService);
   protected notifications = inject(NotificationsService);
   private conta = inject(ContaService);
-  protected navItems = computed(() =>
-    this.auth.podeVerRelatorios() ? NAV : NAV.filter((item) => !item.report),
-  );
+  private contabilidade = inject(ContabilidadeService);
+  private exportacao = inject(ExportacaoService);
+  protected navItems = computed(() => {
+    // Escritório de contabilidade: relatórios, lançamentos e cadastros (só leitura); estoque fica de fora.
+    if (this.auth.ehEscritorio()) return NAV.filter((item) => item.grupo !== 'estoque');
+    return this.auth.podeVerRelatorios() ? NAV : NAV.filter((item) => !item.report);
+  });
 
   /** Grupos com os itens que a pessoa pode ver; grupo vazio some (título e separador juntos). */
   protected navGrupos = computed(() =>
@@ -532,7 +590,7 @@ export class AppLayoutComponent implements OnInit {
 
   private perfilConferidoEm = 0;
   private conferirPerfilAgora(forcar: boolean): void {
-    if (this.auth.ehDono() && !forcar) return;
+    if (this.auth.ehEscritorio() || (this.auth.ehDono() && !forcar)) return;
     const agora = Date.now();
     if (!forcar && agora - this.perfilConferidoEm < 15_000) return;
     this.perfilConferidoEm = agora;
@@ -546,6 +604,8 @@ export class AppLayoutComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    // Escritório de contabilidade: sem conta, sem sininho (as rotas de conta são fechadas para ele).
+    if (this.auth.ehEscritorio()) return;
     // O dono pode ter trocado o perfil do funcionário depois do login: /users/me traz o atual (E.3).
     if (this.auth.acesso() !== 'owner') {
       this.conta.carregarConta().catch(() => {
@@ -555,6 +615,34 @@ export class AppLayoutComponent implements OnInit {
     this.notifications.refresh().catch(() => {
       // Silencioso: notificações são um extra, não deve travar o layout se falhar.
     });
+  }
+
+  /** Escritório: volta ao painel (a sessão do painel continua). */
+  voltarAoPainel(): void {
+    this.userMenuOpen.set(false);
+    void this.contabilidade.voltarAoPainel();
+  }
+
+  protected exportando = signal(false);
+
+  /** Escritório: baixa a planilha do cliente e marca a exportação do mês anterior no painel. */
+  async exportarComoEscritorio(): Promise<void> {
+    if (this.exportando()) return;
+    this.exportando.set(true);
+    try {
+      const nome = await this.exportacao.baixar();
+      const restaurantId = this.auth.currentUser()?.restaurantId;
+      if (restaurantId) {
+        await this.contabilidade
+          .marcarExportacao(restaurantId, mesAnterior())
+          .catch(() => undefined);
+      }
+      this.toast.success(`Planilha ${nome} baixada.`);
+    } catch (err) {
+      this.toast.error(apiErrorMessage(err, 'Não foi possível gerar a planilha. Tente de novo.'));
+    } finally {
+      this.exportando.set(false);
+    }
   }
 
   /** Botão "?": tutorial da tela em que a pessoa está. */

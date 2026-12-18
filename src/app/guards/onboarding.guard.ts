@@ -13,7 +13,8 @@ export const onboardingGuard: CanActivateFn = async () => {
   const restaurante = inject(RestauranteService);
   const router = inject(Router);
   // Sem login não há o que consultar (e as guardas rodam em paralelo): quem manda para o login é a guarda de login.
-  if (!auth.isAuthenticated()) return true;
+  // O escritório de contabilidade só consulta: o onboarding é do dono.
+  if (!auth.isAuthenticated() || auth.ehEscritorio()) return true;
   return (await restaurante.isOnboardingPending())
     ? router.createUrlTree(['/auth/onboarding'])
     : true;

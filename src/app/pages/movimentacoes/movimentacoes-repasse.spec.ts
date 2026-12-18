@@ -16,7 +16,10 @@ describe('Movimentações: status inicial pelo repasse da conta', () => {
     TestBed.configureTestingModule({
       providers: [
         // O componente consulta o perfil (problemas 23/11): sem o falso, o AuthService de verdade pede a URL da API.
-        { provide: AuthService, useValue: { podeMudarCadastros: () => true, meuId: () => null } },
+        {
+          provide: AuthService,
+          useValue: { podeMudarCadastros: () => true, podeEscrever: () => true, meuId: () => null },
+        },
         provideRouter([]),
         {
           provide: MovimentacoesService,

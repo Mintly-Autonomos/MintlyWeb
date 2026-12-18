@@ -87,6 +87,7 @@ function pillarDetail(key: string, value: number | null, mesPassado = false): st
 }
 
 import { AlertComponent } from '../../shared/alert.component';
+import { AuthService } from '../../services/auth.service';
 
 /**
  * A linha tracejada da projeção precisa de dois pontos (problemas 23/11, item 20). O ponto projetado é do mês ATUAL,
@@ -147,6 +148,10 @@ export class VisaoGeralComponent implements OnInit {
   private router = inject(Router);
   private ai = inject(AiService);
   private notifications = inject(NotificationsService);
+  private auth = inject(AuthService);
+  /** Fase 2, parte 7: o escritório de contabilidade só lê (sem "Lançar venda/despesa" nem o estoque). */
+  protected podeEscrever = this.auth.podeEscrever;
+  protected ehEscritorio = this.auth.ehEscritorio;
   protected avisoTetoMei = this.notifications.avisoTetoMei;
 
   protected monthOpts = MONTH_OPTS;
