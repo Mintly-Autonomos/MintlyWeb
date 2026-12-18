@@ -275,12 +275,16 @@ export class MovimentacoesComponent implements OnInit {
    * e só no mês atual. Dono e Gerente alteram tudo. A API confere de novo.
    */
   protected podeAlterar(m: Movement): boolean {
+    // Fase 2, parte 7: o escritório de contabilidade só lê.
+    if (!this.auth.podeEscrever()) return false;
     return podeAlterarMovimento(m, {
       podeTudo: this.auth.podeMudarCadastros(),
       eu: this.auth.meuId(),
       hoje: localISODate(),
     });
   }
+  /** Lançar (o escritório de contabilidade só lê). */
+  protected podeEscrever = this.auth.podeEscrever;
   protected paymentMethods = PAYMENT_METHODS;
   protected statusMeta = STATUS_META;
   protected fmtBRL = formatBRL;

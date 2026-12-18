@@ -1,13 +1,16 @@
 import { Injectable, signal, computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import {
+  ACCOUNTANT_ACCESS,
   accessLevelOf,
   canManageSetup,
   canViewReports,
+  canWrite,
   computeSubscriptionState,
 } from 'mintly-lib';
 import type {
   AccessLevel,
+  AccountingEnterResult,
   Headers,
   InvitePreview,
   SubscriptionState,
@@ -136,6 +139,10 @@ export class AuthService {
   readonly podeVerRelatorios = computed(() => canViewReports(this.acesso()));
   /** Criar e editar contas, categorias e cardápio. */
   readonly podeMudarCadastros = computed(() => canManageSetup(this.acesso()));
+  /** Lançar ou alterar qualquer coisa (o escritório de contabilidade só lê). */
+  readonly podeEscrever = computed(() => canWrite(this.acesso()));
+  /** Fase 2, parte 7: é o escritório de contabilidade dentro do restaurante (só leitura). */
+  readonly ehEscritorio = computed(() => this.acesso() === ACCOUNTANT_ACCESS);
   /** Id de quem está logado (o `sub` do token): a tela compara com o autor do lançamento. */
   /**
    * Id de quem está logado, para comparar com o autor do lançamento. Reteste de 24/11: o token da API é criptografado
@@ -627,6 +634,12 @@ export class AuthService {
       const status = apiErrorInfo(err).status;
       // Só a recusa da API encerra a sessão; rede fora, timeout ou erro 5xx tentam de novo depois.
       if (status === 401 || status === 403) {
+        // Escritório: o dono encerrou o vínculo (ou a sessão venceu): volta ao painel do escritório.
+        if (this.ehEscritorio()) {
+          this.clearSession();
+          this.router.navigate(['/contabilidade']);
+          return false;
+        }
         this.rememberReturnUrl();
         this.clearSession();
         this.sessionEnded = true;
@@ -712,6 +725,31 @@ export class AuthService {
     this.clearSession();
     if (!keepReturnUrl) localStorage.removeItem(RETURN_URL_KEY);
     if (redirect) this.router.navigate(['/auth/login']);
+  }
+
+  /**
+   * "Entrar no restaurante" do painel do escritório (fase 2, parte 7): sessão do restaurante só de leitura, guardada só
+   * nesta aba. Não mexe na conta lembrada do login.
+   */
+  entrarComoEscritorio(
+    r: AccountingEnterResult,
+    escritorio: { nome: string; email: string },
+  ): void {
+    this.remember = false;
+    this.persistTokens(r.accessToken, r.refreshToken, {
+      nome: escritorio.nome,
+      email: escritorio.email,
+      empresa: r.restaurant.name,
+      restaurantId: r.restaurant.id,
+      acesso: ACCOUNTANT_ACCESS,
+    });
+    const endsAt = r.subscription.endsAt ? new Date(r.subscription.endsAt).toISOString() : null;
+    this.setSubscriptionEndsAt(endsAt, r.subscription.tier);
+  }
+
+  /** Sai do restaurante (a sessão do painel do escritório continua). */
+  async sairDoRestauranteComoEscritorio(): Promise<void> {
+    await this.logout(false);
   }
 
   private persistTokens(accessToken: string, refreshToken: string | null, user: AuthUser): void {

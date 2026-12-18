@@ -6,6 +6,7 @@ import { AiService } from '../../services/ai.service';
 import { EstoqueService } from '../../services/estoque.service';
 import { DashboardService } from '../../services/dashboard.service';
 import { NotificationsService } from '../../services/notifications.service';
+import { AuthService } from '../../services/auth.service';
 import { ToastService } from '../../shared/toast.service';
 import { VisaoGeralComponent } from './visao-geral.component';
 
@@ -68,6 +69,7 @@ describe('VisaoGeralComponent: textos da IA nos cards', () => {
           provide: NotificationsService,
           useValue: { setRecomendacoes: vi.fn(), avisoTetoMei: () => null },
         },
+        { provide: AuthService, useValue: { podeEscrever: () => true, ehEscritorio: () => false } },
       ],
     });
     // Template vazio: aqui só importa o texto dos cards (a lógica da classe é a mesma), sem os gráficos.

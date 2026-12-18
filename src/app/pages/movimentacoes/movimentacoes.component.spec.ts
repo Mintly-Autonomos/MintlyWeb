@@ -101,7 +101,10 @@ describe('MovimentacoesComponent', () => {
     confirmImport = vi.fn().mockResolvedValue({ insertedCount: 1, items: [], failedRows: [] });
     TestBed.configureTestingModule({
       providers: [
-        { provide: AuthService, useValue: { podeMudarCadastros: () => true, meuId: () => null } },
+        {
+          provide: AuthService,
+          useValue: { podeMudarCadastros: () => true, podeEscrever: () => true, meuId: () => null },
+        },
         {
           provide: MovimentacoesService,
           useValue: {

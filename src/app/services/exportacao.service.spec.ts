@@ -41,7 +41,10 @@ function montar(over: Record<string, unknown> = {}) {
   TestBed.configureTestingModule({
     providers: [
       { provide: MintlyClientService, useValue: { client } },
-      { provide: AuthService, useValue: { getAccessToken: () => 't', refresh: vi.fn() } },
+      {
+        provide: AuthService,
+        useValue: { getAccessToken: () => 't', refresh: vi.fn(), ehEscritorio: () => false },
+      },
       { provide: Router, useValue: { navigate: vi.fn() } },
     ],
   });

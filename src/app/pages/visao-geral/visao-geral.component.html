@@ -304,7 +304,9 @@
     </div>
 
     <!-- Fase 2, parte 4: o estoque de hoje, só para quem já usa o estoque (acréscimo; nada sai). -->
-    <app-resumo-estoque />
+    @if (!ehEscritorio()) {
+      <app-resumo-estoque />
+    }
 
     <!-- 5 & 6 — Gráficos -->
     <div class="grid grid-cols-1 gap-6">
@@ -331,13 +333,18 @@
           ><app-hint
             [text]="graficoPrincipal() === 'resultado' ? h.resultadoMensal : h.receitaVsCustos"
         /></span>
-        <app-button slot="empty-action" icon="point_of_sale" (clicked)="lancar('entrada')"
+        <app-button
+          slot="empty-action"
+          icon="point_of_sale"
+          [class.hidden]="!podeEscrever()"
+          (clicked)="lancar('entrada')"
           >Lançar venda</app-button
         >
         <app-button
           slot="empty-action"
           variant="tonal"
           icon="receipt_long"
+          [class.hidden]="!podeEscrever()"
           (clicked)="lancar('saida')"
           >Lançar despesa</app-button
         >
@@ -434,13 +441,18 @@
           emptyDescription="Com vendas e despesas registradas, mostramos do que entrou até o que sobrou, passo a passo."
         >
           <span slot="title-extra"><app-hint [text]="h.cascataResultado" /></span>
-          <app-button slot="empty-action" icon="point_of_sale" (clicked)="lancar('entrada')"
+          <app-button
+            slot="empty-action"
+            icon="point_of_sale"
+            [class.hidden]="!podeEscrever()"
+            (clicked)="lancar('entrada')"
             >Lançar venda</app-button
           >
           <app-button
             slot="empty-action"
             variant="tonal"
             icon="receipt_long"
+            [class.hidden]="!podeEscrever()"
             (clicked)="lancar('saida')"
             >Lançar despesa</app-button
           >
@@ -459,8 +471,17 @@
 
     <!-- 7 — Ações rápidas -->
     <div class="flex flex-wrap items-center gap-3" data-tour="acoes">
-      <app-button icon="point_of_sale" (clicked)="lancar('entrada')">Lançar venda</app-button>
-      <app-button variant="tonal" icon="receipt_long" (clicked)="lancar('saida')"
+      <app-button
+        icon="point_of_sale"
+        [class.hidden]="!podeEscrever()"
+        (clicked)="lancar('entrada')"
+        >Lançar venda</app-button
+      >
+      <app-button
+        variant="tonal"
+        icon="receipt_long"
+        [class.hidden]="!podeEscrever()"
+        (clicked)="lancar('saida')"
         >Lançar despesa</app-button
       >
       <app-button variant="outlined" icon="description" (clicked)="goTo('/resultado')"

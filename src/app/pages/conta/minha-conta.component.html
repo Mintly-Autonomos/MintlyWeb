@@ -300,6 +300,9 @@
             </div>
           }
         </section>
+        @if (!ehDono()) {
+          <app-conta-contabilidade />
+        }
       } @else {
         <!-- Nome do restaurante -->
         <section
@@ -875,6 +878,8 @@
             <p class="text-[12.5px] text-error" role="alert">{{ e }}</p>
           }
         </section>
+
+        <app-conta-contabilidade [dono]="true" />
 
         <!-- Exportar: todos os dados numa planilha (também é a cópia que fica com o dono antes de pedir a exclusão). -->
         <section

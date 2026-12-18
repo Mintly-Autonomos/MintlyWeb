@@ -6,6 +6,7 @@ import { AuthService } from '../../services/auth.service';
 import { ContaDados, ContaService, Membro } from '../../services/conta.service';
 import { ToastService } from '../../shared/toast.service';
 import { ExportacaoService } from '../../services/exportacao.service';
+import { ContaContabilidadeService } from '../../services/conta-contabilidade.service';
 
 const dono: ContaDados = {
   nome: 'Davi Lee',
@@ -104,6 +105,9 @@ describe('MinhaContaComponent', () => {
     const exportacao = {
       baixar: vi.fn(() => Promise.resolve('mintly-dados-cantina-2026-12-10.xlsx')),
     };
+    const contabilidade = {
+      ver: vi.fn(() => Promise.resolve({ code: 'RST-ABC234', active: null, pending: [] })),
+    };
     const currentUser = signal<{ avatarDataUrl?: string } | null>({ avatarDataUrl: over.foto });
     const auth = {
       currentUser,
@@ -119,6 +123,7 @@ describe('MinhaContaComponent', () => {
         { provide: ContaService, useValue: svc },
         { provide: ToastService, useValue: toast },
         { provide: ExportacaoService, useValue: exportacao },
+        { provide: ContaContabilidadeService, useValue: contabilidade },
       ],
     });
     const fixture = TestBed.createComponent(MinhaContaComponent);

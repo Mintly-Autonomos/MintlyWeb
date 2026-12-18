@@ -3,6 +3,7 @@ import { authGuard, guestGuard, reportsGuard, sessionExpiredGuard } from './guar
 import { subscriptionGuard } from './guards/subscription.guard';
 import { onboardingGuard } from './guards/onboarding.guard';
 import { plataformaGuard, plataformaGuestGuard } from './guards/plataforma.guard';
+import { contabilidadeGuard, contabilidadeGuestGuard } from './guards/contabilidade.guard';
 import { environment } from '../environments/environment';
 
 export const routes: Routes = [
@@ -146,6 +147,34 @@ export const routes: Routes = [
           ),
       },
     ],
+  },
+  // Painel do escritório de contabilidade (fase 2, parte 7): login e sessão próprios, separados dos restaurantes.
+  {
+    path: 'contabilidade/entrar',
+    title: 'Escritório de contabilidade',
+    canActivate: [contabilidadeGuestGuard],
+    loadComponent: () =>
+      import('./pages/contabilidade/contabilidade-login.component').then(
+        (m) => m.ContabilidadeLoginComponent,
+      ),
+  },
+  {
+    path: 'contabilidade/cadastro',
+    title: 'Cadastrar escritório',
+    canActivate: [contabilidadeGuestGuard],
+    loadComponent: () =>
+      import('./pages/contabilidade/contabilidade-cadastro.component').then(
+        (m) => m.ContabilidadeCadastroComponent,
+      ),
+  },
+  {
+    path: 'contabilidade',
+    title: 'Painel do escritório',
+    canActivate: [contabilidadeGuard],
+    loadComponent: () =>
+      import('./pages/contabilidade/contabilidade-painel.component').then(
+        (m) => m.ContabilidadePainelComponent,
+      ),
   },
   // Assinatura: exige login, mas NÃO a assinatura (é por aqui que quem não tem assina).
   {

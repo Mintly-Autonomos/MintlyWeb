@@ -6,6 +6,7 @@ import { EstoqueService } from '../../services/estoque.service';
 import { DashboardService } from '../../services/dashboard.service';
 import { FluxoCaixaService } from '../../services/fluxo-caixa.service';
 import { NotificationsService } from '../../services/notifications.service';
+import { AuthService } from '../../services/auth.service';
 import { ToastService } from '../../shared/toast.service';
 import { VisaoGeralComponent } from './visao-geral.component';
 
@@ -45,6 +46,7 @@ function montar(
         provide: NotificationsService,
         useValue: { setRecomendacoes: vi.fn(), avisoTetoMei: () => null },
       },
+      { provide: AuthService, useValue: { podeEscrever: () => true, ehEscritorio: () => false } },
     ],
   });
   TestBed.overrideComponent(VisaoGeralComponent, { set: { template: '', imports: [] } });

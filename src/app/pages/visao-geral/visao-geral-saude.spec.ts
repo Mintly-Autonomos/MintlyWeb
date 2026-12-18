@@ -7,6 +7,7 @@ import { AiService } from '../../services/ai.service';
 import { EstoqueService } from '../../services/estoque.service';
 import { DashboardService } from '../../services/dashboard.service';
 import { NotificationsService } from '../../services/notifications.service';
+import { AuthService } from '../../services/auth.service';
 import { ToastService } from '../../shared/toast.service';
 import { VisaoGeralComponent } from './visao-geral.component';
 
@@ -55,6 +56,7 @@ describe('Visão Geral: motivo da trava da nota e mês-base (relatório S2.3)', 
           provide: NotificationsService,
           useValue: { setRecomendacoes: vi.fn(), avisoTetoMei: () => null },
         },
+        { provide: AuthService, useValue: { podeEscrever: () => true, ehEscritorio: () => false } },
       ],
     });
     TestBed.overrideComponent(VisaoGeralComponent, { set: { template: '', imports: [] } });

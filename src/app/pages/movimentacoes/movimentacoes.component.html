@@ -7,40 +7,42 @@
         Registre e acompanhe suas receitas e despesas.
       </p>
     </div>
-    <div class="flex flex-wrap gap-2 sm:shrink-0 sm:justify-end" data-tour="novo-lancamento">
-      <button
-        type="button"
-        (click)="tutorialLancamento()"
-        data-testid="tutorial-lancamento"
-        data-tour="como-lancar"
-        class="flex flex-1 sm:flex-none justify-center items-center gap-1.5 whitespace-nowrap h-10 px-3 rounded-xl text-ocean text-sm font-medium hover:bg-mint-soft transition cursor-pointer"
-      >
-        <app-icon name="school" [style]="{ fontSize: '20px' }" /><span>Como lançar?</span>
-      </button>
-      <button
-        type="button"
-        (click)="compraDeInsumo()"
-        data-testid="compra-insumo"
-        title="Registra a compra no estoque (lotes, custo por kg, vencimento) e lança a saída aqui"
-        class="flex flex-1 sm:flex-none justify-center items-center gap-1.5 sm:gap-2 whitespace-nowrap h-10 px-3 sm:px-4 rounded-xl border border-border bg-card text-foreground text-sm font-medium hover:bg-muted transition cursor-pointer"
-      >
-        <app-icon name="shopping_basket" [style]="{ fontSize: '20px' }" /><span
-          >Compra de insumo</span
+    @if (podeEscrever()) {
+      <div class="flex flex-wrap gap-2 sm:shrink-0 sm:justify-end" data-tour="novo-lancamento">
+        <button
+          type="button"
+          (click)="tutorialLancamento()"
+          data-testid="tutorial-lancamento"
+          data-tour="como-lancar"
+          class="flex flex-1 sm:flex-none justify-center items-center gap-1.5 whitespace-nowrap h-10 px-3 rounded-xl text-ocean text-sm font-medium hover:bg-mint-soft transition cursor-pointer"
         >
-      </button>
-      <button
-        (click)="openCreate('expense')"
-        class="flex flex-1 sm:flex-none justify-center items-center gap-1.5 sm:gap-2 whitespace-nowrap h-10 px-3 sm:px-4 rounded-xl border border-border bg-card text-foreground text-sm font-medium hover:bg-muted transition cursor-pointer"
-      >
-        <app-icon name="trending_down" [style]="{ fontSize: '20px' }" /><span>Nova saída</span>
-      </button>
-      <button
-        (click)="openCreate('income')"
-        class="flex flex-1 sm:flex-none justify-center items-center gap-1.5 sm:gap-2 whitespace-nowrap h-10 px-3 sm:px-4 rounded-xl bg-mint text-primary-foreground text-sm font-medium hover:brightness-95 transition cursor-pointer"
-      >
-        <app-icon name="trending_up" [style]="{ fontSize: '20px' }" /><span>Nova entrada</span>
-      </button>
-    </div>
+          <app-icon name="school" [style]="{ fontSize: '20px' }" /><span>Como lançar?</span>
+        </button>
+        <button
+          type="button"
+          (click)="compraDeInsumo()"
+          data-testid="compra-insumo"
+          title="Registra a compra no estoque (lotes, custo por kg, vencimento) e lança a saída aqui"
+          class="flex flex-1 sm:flex-none justify-center items-center gap-1.5 sm:gap-2 whitespace-nowrap h-10 px-3 sm:px-4 rounded-xl border border-border bg-card text-foreground text-sm font-medium hover:bg-muted transition cursor-pointer"
+        >
+          <app-icon name="shopping_basket" [style]="{ fontSize: '20px' }" /><span
+            >Compra de insumo</span
+          >
+        </button>
+        <button
+          (click)="openCreate('expense')"
+          class="flex flex-1 sm:flex-none justify-center items-center gap-1.5 sm:gap-2 whitespace-nowrap h-10 px-3 sm:px-4 rounded-xl border border-border bg-card text-foreground text-sm font-medium hover:bg-muted transition cursor-pointer"
+        >
+          <app-icon name="trending_down" [style]="{ fontSize: '20px' }" /><span>Nova saída</span>
+        </button>
+        <button
+          (click)="openCreate('income')"
+          class="flex flex-1 sm:flex-none justify-center items-center gap-1.5 sm:gap-2 whitespace-nowrap h-10 px-3 sm:px-4 rounded-xl bg-mint text-primary-foreground text-sm font-medium hover:brightness-95 transition cursor-pointer"
+        >
+          <app-icon name="trending_up" [style]="{ fontSize: '20px' }" /><span>Nova entrada</span>
+        </button>
+      </div>
+    }
   </div>
 
   <!-- Summary -->
@@ -124,24 +126,26 @@
         icon="receipt_long"
         title="Você ainda não registrou movimentações"
         description="Registre sua primeira entrada ou saída para acompanhar o caixa, ou importe de uma vez uma planilha com o que já aconteceu."
-        [hasAction]="true"
+        [hasAction]="podeEscrever()"
       >
-        <div class="flex flex-wrap justify-center gap-2">
-          <button
-            (click)="openCreate('income')"
-            class="inline-flex items-center gap-2 h-10 px-4 rounded-xl text-sm font-medium transition cursor-pointer bg-mint text-primary-foreground hover:brightness-95"
-          >
-            <app-icon name="add" [style]="{ fontSize: '20px' }" /><span
-              >Registrar primeira entrada</span
+        @if (podeEscrever()) {
+          <div class="flex flex-wrap justify-center gap-2">
+            <button
+              (click)="openCreate('income')"
+              class="inline-flex items-center gap-2 h-10 px-4 rounded-xl text-sm font-medium transition cursor-pointer bg-mint text-primary-foreground hover:brightness-95"
             >
-          </button>
-          <button
-            (click)="openCreate('expense')"
-            class="inline-flex items-center gap-2 h-10 px-4 rounded-xl text-sm font-medium transition cursor-pointer border border-border text-foreground hover:bg-muted"
-          >
-            <app-icon name="remove" [style]="{ fontSize: '20px' }" /><span>Registrar saída</span>
-          </button>
-        </div>
+              <app-icon name="add" [style]="{ fontSize: '20px' }" /><span
+                >Registrar primeira entrada</span
+              >
+            </button>
+            <button
+              (click)="openCreate('expense')"
+              class="inline-flex items-center gap-2 h-10 px-4 rounded-xl text-sm font-medium transition cursor-pointer border border-border text-foreground hover:bg-muted"
+            >
+              <app-icon name="remove" [style]="{ fontSize: '20px' }" /><span>Registrar saída</span>
+            </button>
+          </div>
+        }
       </app-empty-state>
     </div>
   } @else if (filtered().length === 0) {

@@ -6,6 +6,7 @@ import { AiService } from '../../services/ai.service';
 import { EstoqueService } from '../../services/estoque.service';
 import { DashboardService } from '../../services/dashboard.service';
 import { NotificationsService } from '../../services/notifications.service';
+import { AuthService } from '../../services/auth.service';
 import { ToastService } from '../../shared/toast.service';
 import { VisaoGeralComponent } from './visao-geral.component';
 
@@ -54,6 +55,7 @@ describe('VisaoGeralComponent: orientação e estado vazio', () => {
         { provide: AiService, useValue: { textosInsights: vi.fn(() => Promise.resolve([])) } },
         { provide: ToastService, useValue: { error: vi.fn(), success: vi.fn() } },
         { provide: NotificationsService, useValue: notifications },
+        { provide: AuthService, useValue: { podeEscrever: () => true, ehEscritorio: () => false } },
       ],
     });
     TestBed.overrideComponent(VisaoGeralComponent, { set: { template: '', imports: [] } });
