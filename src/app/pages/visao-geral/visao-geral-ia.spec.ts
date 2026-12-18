@@ -3,6 +3,7 @@ import { FluxoCaixaService } from '../../services/fluxo-caixa.service';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AiService } from '../../services/ai.service';
+import { EstoqueService } from '../../services/estoque.service';
 import { DashboardService } from '../../services/dashboard.service';
 import { NotificationsService } from '../../services/notifications.service';
 import { ToastService } from '../../shared/toast.service';
@@ -57,6 +58,10 @@ describe('VisaoGeralComponent: textos da IA nos cards', () => {
           useValue: { fetchReport: vi.fn(() => new Promise(() => undefined)) },
         },
         { provide: DashboardService, useValue: dash },
+        {
+          provide: EstoqueService,
+          useValue: { despensa: vi.fn(() => Promise.resolve({ empty: true })) },
+        },
         { provide: AiService, useValue: ai },
         { provide: ToastService, useValue: toast },
         {

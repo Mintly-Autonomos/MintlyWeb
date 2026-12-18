@@ -3,6 +3,7 @@ import { FluxoCaixaService } from '../../services/fluxo-caixa.service';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AiService } from '../../services/ai.service';
+import { EstoqueService } from '../../services/estoque.service';
 import { DashboardService } from '../../services/dashboard.service';
 import { NotificationsService } from '../../services/notifications.service';
 import { ToastService } from '../../shared/toast.service';
@@ -25,6 +26,10 @@ describe('Visão Geral: esqueleto na primeira carga (relatório U.1)', () => {
             loading: signal(loading),
             refresh: vi.fn(() => new Promise<void>(() => undefined)),
           },
+        },
+        {
+          provide: EstoqueService,
+          useValue: { despensa: vi.fn(() => Promise.resolve({ empty: true })) },
         },
         { provide: AiService, useValue: { textosInsights: vi.fn(() => Promise.resolve([])) } },
         { provide: ToastService, useValue: { error: vi.fn(), success: vi.fn() } },

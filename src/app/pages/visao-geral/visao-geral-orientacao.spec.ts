@@ -3,6 +3,7 @@ import { FluxoCaixaService } from '../../services/fluxo-caixa.service';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { AiService } from '../../services/ai.service';
+import { EstoqueService } from '../../services/estoque.service';
 import { DashboardService } from '../../services/dashboard.service';
 import { NotificationsService } from '../../services/notifications.service';
 import { ToastService } from '../../shared/toast.service';
@@ -45,6 +46,10 @@ describe('VisaoGeralComponent: orientação e estado vazio', () => {
         {
           provide: DashboardService,
           useValue: { data, loading: signal(false), refresh: vi.fn(() => Promise.resolve()) },
+        },
+        {
+          provide: EstoqueService,
+          useValue: { despensa: vi.fn(() => Promise.resolve({ empty: true })) },
         },
         { provide: AiService, useValue: { textosInsights: vi.fn(() => Promise.resolve([])) } },
         { provide: ToastService, useValue: { error: vi.fn(), success: vi.fn() } },

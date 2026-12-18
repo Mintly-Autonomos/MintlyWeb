@@ -154,6 +154,14 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./pages/estoque/estoque.component').then((m) => m.EstoqueComponent),
       },
+      // Fase 2, parte 4: a Despensa tem gasto, CMV e desperdício: é relatório (a Operação não vê).
+      {
+        path: 'despensa',
+        title: 'Despensa',
+        canActivate: [reportsGuard],
+        loadComponent: () =>
+          import('./pages/despensa/despensa.component').then((m) => m.DespensaComponent),
+      },
       {
         path: 'estoque/compra',
         title: 'Compra de insumos',

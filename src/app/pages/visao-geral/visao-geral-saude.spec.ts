@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import type { HealthCap } from 'mintly-lib';
 import { AiService } from '../../services/ai.service';
+import { EstoqueService } from '../../services/estoque.service';
 import { DashboardService } from '../../services/dashboard.service';
 import { NotificationsService } from '../../services/notifications.service';
 import { ToastService } from '../../shared/toast.service';
@@ -43,6 +44,10 @@ describe('Visão Geral: motivo da trava da nota e mês-base (relatório S2.3)', 
         {
           provide: DashboardService,
           useValue: { data, loading: signal(false), refresh: vi.fn(() => Promise.resolve()) },
+        },
+        {
+          provide: EstoqueService,
+          useValue: { despensa: vi.fn(() => Promise.resolve({ empty: true })) },
         },
         { provide: AiService, useValue: { textosInsights: vi.fn(() => Promise.resolve([])) } },
         { provide: ToastService, useValue: { error: vi.fn(), success: vi.fn() } },

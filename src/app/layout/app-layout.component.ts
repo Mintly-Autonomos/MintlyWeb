@@ -61,6 +61,7 @@ const NAV = [
   },
   { to: '/resultado', label: 'Resultado', icon: 'paid', report: true, grupo: 'acompanhar' },
   { to: '/previsoes', label: 'Previsões', icon: 'auto_awesome', report: true, grupo: 'acompanhar' },
+  { to: '/despensa', label: 'Despensa', icon: 'kitchen', report: true, grupo: 'estoque' },
   { to: '/estoque', label: 'Insumos', icon: 'inventory_2', report: false, grupo: 'estoque' },
   {
     to: '/contas',
