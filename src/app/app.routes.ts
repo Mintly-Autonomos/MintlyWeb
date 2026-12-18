@@ -162,6 +162,16 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./pages/despensa/despensa.component').then((m) => m.DespensaComponent),
       },
+      // Fase 2, parte 5: compras inteligentes mostram gasto e preços pagos: é relatório (a Operação não vê).
+      {
+        path: 'estoque/compras-inteligentes',
+        title: 'Compras inteligentes',
+        canActivate: [reportsGuard],
+        loadComponent: () =>
+          import('./pages/compras/compras-inteligentes.component').then(
+            (m) => m.ComprasInteligentesComponent,
+          ),
+      },
       {
         path: 'estoque/compra',
         title: 'Compra de insumos',

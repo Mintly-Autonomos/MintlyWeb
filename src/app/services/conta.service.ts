@@ -1,7 +1,13 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { accessLevelOf, MemberProfile, MemberStatus } from 'mintly-lib';
-import type { Headers, MyAccount, RestaurantMember } from 'mintly-lib';
+import type {
+  Headers,
+  MyAccount,
+  RestaurantMember,
+  RestaurantRegion,
+  RestaurantUpdateRequest,
+} from 'mintly-lib';
 import { environment } from '../../environments/environment';
 import { apiErrorInfo } from '../shared/api-error';
 import { AuthService } from './auth.service';
@@ -60,6 +66,7 @@ const mock = {
   abertura: { inicio: '', faturamentoAntes: [] } as AberturaEmpresa,
   exclusaoEm: null as string | null,
   membros: [] as Membro[],
+  regiao: null as RestaurantRegion | null,
 };
 
 const toMembro = (m: RestaurantMember): Membro => ({
@@ -112,6 +119,8 @@ export class ContaService {
   readonly equipe = signal<PessoaEquipe[] | null>(null);
   /** T2: início da atividade e faturamento antes do Mintly. */
   readonly abertura = signal<AberturaEmpresa>({ inicio: '', faturamentoAntes: [] });
+  /** Fase 2: UF e cidade (comparação anônima de preços de insumos). null = não informada. */
+  readonly regiao = signal<RestaurantRegion | null>(null);
   readonly membros = signal<Membro[]>([]);
   /** Quando o dono pediu a exclusão do restaurante (ISO); `null` = sem pedido. */
   readonly exclusaoPedidaEm = signal<string | null>(null);
@@ -216,6 +225,7 @@ export class ContaService {
       this.exclusaoPedidaEm.set(mock.exclusaoEm);
       this.equipe.set(mock.equipe);
       this.abertura.set(mock.abertura);
+      this.regiao.set(mock.regiao);
       return;
     }
     const res = await this.call((h) => this.client.restaurantClient.me({}, h));
@@ -232,9 +242,29 @@ export class ContaService {
           valor: x.amount,
         })),
       });
+      this.regiao.set(r.region ? { uf: r.region.uf, city: r.region.city } : null);
       const pedido = (r as { deletionRequestedAt?: Date | string }).deletionRequestedAt;
       this.exclusaoPedidaEm.set(pedido ? new Date(pedido).toISOString() : null);
     }
+  }
+
+  /** Fase 2: UF e cidade do restaurante; `null` apaga. */
+  async salvarRegiao(regiao: RestaurantRegion | null): Promise<void> {
+    if (environment.useMocks) {
+      await delay();
+      mock.regiao = regiao;
+    } else {
+      const res = await this.call((h) =>
+        this.client.restaurantClient.updateMe(
+          // null apaga: o tipo do PATCH não diz isso, mas a API aceita.
+          { region: regiao } as unknown as RestaurantUpdateRequest,
+          h,
+        ),
+      );
+      const r = (res.payload as { region?: RestaurantRegion } | undefined)?.region;
+      regiao = r ? { uf: r.uf, city: r.city } : null;
+    }
+    this.regiao.set(regiao);
   }
 
   /** P.4: troca a lista inteira da equipe. */

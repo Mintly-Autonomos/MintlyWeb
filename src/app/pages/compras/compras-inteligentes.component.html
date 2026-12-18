@@ -1,0 +1,642 @@
+<div class="space-y-6">
+  <!-- Cabeçalho -->
+  <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+    <div>
+      <h2 class="text-2xl font-bold tracking-tight">Compras inteligentes</h2>
+      <p class="text-muted-foreground text-sm mt-1">
+        Quanto você paga em cada insumo, quanto economizaria pagando menos e o preço dos
+        fornecedores da sua cidade.
+      </p>
+    </div>
+    <a
+      routerLink="/estoque/compra"
+      class="flex justify-center items-center gap-1.5 whitespace-nowrap h-10 px-4 rounded-xl bg-mint text-primary-foreground text-sm font-medium hover:brightness-95 transition sm:shrink-0"
+    >
+      <app-icon name="shopping_basket" [style]="{ fontSize: '20px' }" /><span
+        >Registrar compra</span
+      >
+    </a>
+  </div>
+
+  @if (dados(); as d) {
+    @if (vazio()) {
+      <div class="m3-card">
+        <app-empty-state
+          icon="shopping_cart"
+          title="Ainda não há compras de insumos"
+          description="Registre as compras com o fornecedor e o frete: aqui aparecem o preço médio de cada insumo, o simulador de economia e a comparação com a sua cidade."
+          [hasAction]="true"
+        >
+          <a
+            routerLink="/estoque/compra"
+            data-testid="compras-comecar"
+            class="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-mint text-primary-foreground text-sm font-medium hover:brightness-95 transition"
+            >Registrar compra</a
+          >
+        </app-empty-state>
+      </div>
+    } @else {
+      <!-- Indicadores -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4" data-testid="compras-indicadores">
+        <div class="m3-card p-5 flex flex-col gap-1">
+          <span class="text-[12px] text-muted-foreground font-medium uppercase tracking-wide"
+            >Gasto com insumos</span
+          >
+          <span class="text-2xl font-bold tabular-nums">{{ fmtBRL(d.totalSpent30) }}</span>
+          <span class="text-[12.5px] text-muted-foreground">nos últimos 30 dias, com frete</span>
+        </div>
+        <div class="m3-card p-5 flex flex-col gap-1">
+          <span class="text-[12px] text-muted-foreground font-medium uppercase tracking-wide"
+            >Economia possível</span
+          >
+          @if (d.region) {
+            <span
+              class="text-2xl font-bold tabular-nums"
+              [class.text-mint]="d.totalPotentialSavings30 > 0"
+              data-testid="compras-economia"
+              >{{ fmtBRL(d.totalPotentialSavings30) }}</span
+            >
+            <span class="text-[12.5px] text-muted-foreground"
+              >por mês, comprando pelo melhor preço da cidade</span
+            >
+          } @else {
+            <span class="text-2xl font-bold text-muted-foreground">—</span>
+            <span class="text-[12.5px] text-muted-foreground">informe a cidade para comparar</span>
+          }
+        </div>
+        <div class="m3-card p-5 flex flex-col gap-1">
+          <span class="text-[12px] text-muted-foreground font-medium uppercase tracking-wide"
+            >Sua cidade</span
+          >
+          @if (d.region; as r) {
+            <span class="text-2xl font-bold">{{ r.city }} – {{ r.uf }}</span>
+            <span class="text-[12.5px] text-muted-foreground"
+              >comparação anônima, com {{ d.minRestaurants }} ou mais restaurantes</span
+            >
+          } @else {
+            <span class="text-2xl font-bold text-muted-foreground">Não informada</span>
+          }
+        </div>
+      </div>
+
+      <!-- Sem cidade -->
+      @if (!d.region) {
+        <section
+          class="m3-card p-5 space-y-3 border border-mint/40"
+          data-testid="compras-sem-cidade"
+          aria-labelledby="compras-cidade-titulo"
+        >
+          <div class="flex items-start gap-3">
+            <app-icon name="location_on" class="text-mint" [style]="{ fontSize: '22px' }" />
+            <div>
+              <h3 id="compras-cidade-titulo" class="font-semibold">
+                Em que cidade fica o restaurante?
+              </h3>
+              <p class="text-[13px] text-muted-foreground">
+                Com a cidade, você vê quanto outros restaurantes de lá pagam nos mesmos insumos.
+                Ninguém vê o seu nome nem os seus números: um fornecedor só aparece quando pelo
+                menos {{ d.minRestaurants }} restaurantes compram dele.
+              </p>
+            </div>
+          </div>
+          @if (ehDono()) {
+            <div class="flex flex-wrap gap-2">
+              <select
+                [value]="uf()"
+                (change)="uf.set(valor($event))"
+                aria-label="UF"
+                data-testid="compras-uf"
+                class="h-10 w-24 rounded-xl border border-border bg-card px-3 text-sm outline-none focus:ring-2 focus:ring-mint/40 focus:border-mint"
+              >
+                <option value="">UF</option>
+                @for (u of UFS; track u) {
+                  <option [value]="u">{{ u }}</option>
+                }
+              </select>
+              <input
+                type="text"
+                maxlength="60"
+                placeholder="Cidade"
+                [value]="cidade()"
+                (input)="cidade.set(valor($event))"
+                aria-label="Cidade"
+                data-testid="compras-cidade"
+                class="h-10 flex-1 min-w-[12rem] rounded-xl border border-border bg-card px-3 text-sm outline-none focus:ring-2 focus:ring-mint/40 focus:border-mint"
+              />
+              <button
+                type="button"
+                (click)="salvarCidade()"
+                [disabled]="!cidadeValida() || salvandoCidade()"
+                data-testid="compras-salvar-cidade"
+                class="h-10 px-5 rounded-xl text-sm font-semibold bg-mint text-primary-foreground hover:brightness-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Salvar cidade
+              </button>
+            </div>
+          } @else {
+            <p class="text-[13px]">Peça ao dono do restaurante para informar a cidade.</p>
+          }
+        </section>
+      }
+
+      <!-- Abas -->
+      <div
+        class="flex gap-1 border-b border-border"
+        role="tablist"
+        aria-label="Compras inteligentes"
+      >
+        @for (
+          a of [
+            { id: 'insumos', rotulo: 'Por insumo' },
+            { id: 'simulador', rotulo: 'Simulador' },
+            { id: 'fornecedores', rotulo: 'Fornecedores da cidade' },
+          ];
+          track a.id
+        ) {
+          <button
+            type="button"
+            role="tab"
+            [attr.aria-selected]="aba() === a.id"
+            [attr.data-testid]="'aba-' + a.id"
+            (click)="aba.set($any(a.id))"
+            class="px-4 h-10 -mb-px text-sm font-medium border-b-2 cursor-pointer transition"
+            [class.border-mint]="aba() === a.id"
+            [class.text-foreground]="aba() === a.id"
+            [class.border-transparent]="aba() !== a.id"
+            [class.text-muted-foreground]="aba() !== a.id"
+          >
+            {{ a.rotulo }}
+          </button>
+        }
+      </div>
+
+      <!-- Por insumo -->
+      @if (aba() === 'insumos') {
+        <div class="m3-card overflow-x-auto" data-testid="compras-tabela">
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="text-left text-[12px] uppercase tracking-wide text-muted-foreground">
+                <th class="px-4 py-3 font-medium">Insumo</th>
+                <th class="px-4 py-3 font-medium text-right">Gasto (30 dias)</th>
+                <th class="px-4 py-3 font-medium text-right">Preço médio</th>
+                <th class="px-4 py-3 font-medium">Último fornecedor</th>
+                <th class="px-4 py-3 font-medium">Melhor da cidade</th>
+                <th class="px-4 py-3 font-medium text-right">Economia/mês</th>
+                <th class="px-4 py-3"><span class="sr-only">Ações</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (i of comCompra(); track i.stockItemId) {
+                <tr
+                  class="border-t border-border"
+                  [attr.data-testid]="'compras-linha-' + i.stockItemId"
+                >
+                  <td class="px-4 py-3 font-medium">{{ i.name }}</td>
+                  <td class="px-4 py-3 text-right tabular-nums">{{ fmtBRL(i.spent30) }}</td>
+                  <td class="px-4 py-3 text-right tabular-nums whitespace-nowrap">
+                    {{ i.avgUnitCost > 0 ? fmtCusto(i.avgUnitCost, i.unit) : '—' }}
+                  </td>
+                  <td class="px-4 py-3">{{ i.lastSupplier ?? '—' }}</td>
+                  <td class="px-4 py-3">
+                    @if (i.regionBest; as b) {
+                      <div class="flex flex-col">
+                        <span class="whitespace-nowrap tabular-nums"
+                          >{{ fmtCusto(b.avgUnitCost, i.unit) }}
+                          @if (acimaDoMelhor(i); as a) {
+                            <span class="text-[12px] text-warning">(você paga {{ a }})</span>
+                          }
+                        </span>
+                        <span class="text-[12px] text-muted-foreground"
+                          >{{ b.supplierName }}
+                          @if (b.recommended) {
+                            <span class="text-mint font-medium">· recomendado pelo Mintly</span>
+                          }
+                        </span>
+                      </div>
+                    } @else {
+                      <span class="text-muted-foreground">—</span>
+                    }
+                  </td>
+                  <td
+                    class="px-4 py-3 text-right tabular-nums"
+                    [class.text-mint]="i.potentialSavings30 > 0"
+                  >
+                    {{ i.potentialSavings30 > 0 ? fmtBRL(i.potentialSavings30) : '—' }}
+                  </td>
+                  <td class="px-4 py-3 text-right whitespace-nowrap">
+                    <button
+                      type="button"
+                      (click)="abrirDetalhe(i)"
+                      [disabled]="carregandoDetalhe() === i.stockItemId"
+                      class="h-8 px-3 rounded-lg text-[13px] font-medium text-mint hover:bg-mint/10 cursor-pointer disabled:opacity-50"
+                      [attr.data-testid]="'compras-ver-' + i.stockItemId"
+                    >
+                      Ver preços
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          @if (semCompra().length > 0) {
+            <p class="px-4 py-3 border-t border-border text-[12.5px] text-muted-foreground">
+              Sem compra nos últimos 180 dias:
+              {{ semCompra().length }} {{ semCompra().length === 1 ? 'insumo' : 'insumos' }}.
+            </p>
+          }
+        </div>
+      }
+
+      <!-- Simulador -->
+      @if (aba() === 'simulador') {
+        <div
+          class="grid grid-cols-1 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] gap-4"
+          data-testid="simulador"
+        >
+          <section class="m3-card p-5 space-y-4" aria-label="O que simular">
+            <div class="space-y-1">
+              <label for="sim-desconto" class="text-sm font-semibold"
+                >E se eu pagasse {{ desconto() }}% a menos?</label
+              >
+              <input
+                id="sim-desconto"
+                type="range"
+                min="1"
+                max="50"
+                [value]="desconto()"
+                (input)="trocarDesconto(valor($event))"
+                class="w-full accent-mint"
+                data-testid="sim-desconto"
+              />
+            </div>
+            @if (pratosComFicha().length > 0) {
+              <div class="space-y-1">
+                <label for="sim-prato" class="text-sm font-semibold"
+                  >Todos os insumos de um prato</label
+                >
+                <select
+                  id="sim-prato"
+                  [value]="pratoEscolhido()"
+                  (change)="escolherPrato(valor($event))"
+                  data-testid="sim-prato"
+                  class="h-10 w-full rounded-xl border border-border bg-card px-3 text-sm outline-none focus:ring-2 focus:ring-mint/40 focus:border-mint"
+                >
+                  <option value="">Escolha um prato</option>
+                  @for (p of pratosComFicha(); track p.id) {
+                    <option [value]="p.id">{{ p.name }}</option>
+                  }
+                </select>
+              </div>
+            }
+            <fieldset class="space-y-1">
+              <div class="flex items-center justify-between">
+                <legend class="text-sm font-semibold">Ou escolha os insumos</legend>
+                @if (escolhidos().size > 0) {
+                  <button
+                    type="button"
+                    (click)="limparEscolha()"
+                    class="text-[12.5px] text-muted-foreground hover:underline cursor-pointer"
+                  >
+                    Limpar
+                  </button>
+                }
+              </div>
+              <div class="max-h-72 overflow-y-auto space-y-1 pr-1">
+                @for (i of comCompra(); track i.stockItemId) {
+                  <label class="flex items-center gap-2 text-sm py-1 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      class="accent-mint"
+                      [checked]="escolhidos().has(i.stockItemId)"
+                      (change)="alternar(i.stockItemId)"
+                      [attr.data-testid]="'sim-insumo-' + i.stockItemId"
+                    />
+                    <span class="flex-1">{{ i.name }}</span>
+                    <span class="text-[12px] text-muted-foreground tabular-nums">{{
+                      fmtBRL(i.spent30)
+                    }}</span>
+                  </label>
+                }
+              </div>
+            </fieldset>
+          </section>
+
+          <section
+            class="m3-card p-5 space-y-4"
+            aria-live="polite"
+            aria-label="Resultado da simulação"
+          >
+            @if (simulacao(); as s) {
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="flex flex-col gap-1">
+                  <span
+                    class="text-[12px] text-muted-foreground font-medium uppercase tracking-wide"
+                    >Economia nas compras</span
+                  >
+                  <span
+                    class="text-2xl font-bold tabular-nums text-mint"
+                    data-testid="sim-economia"
+                    >{{ fmtBRL(s.monthlySavings) }}</span
+                  >
+                  <span class="text-[12.5px] text-muted-foreground"
+                    >por mês, pelo gasto dos últimos 30 dias</span
+                  >
+                </div>
+                <div class="flex flex-col gap-1">
+                  <span
+                    class="text-[12px] text-muted-foreground font-medium uppercase tracking-wide"
+                    >Margem a mais nos pratos</span
+                  >
+                  <span class="text-2xl font-bold tabular-nums">{{
+                    fmtBRL(ganhoTotalPratos())
+                  }}</span>
+                  <span class="text-[12.5px] text-muted-foreground"
+                    >por mês, pelas vendas do mês</span
+                  >
+                </div>
+              </div>
+              @if (s.dishes.length > 0) {
+                <div class="overflow-x-auto">
+                  <table class="w-full text-sm" data-testid="sim-pratos">
+                    <thead>
+                      <tr
+                        class="text-left text-[12px] uppercase tracking-wide text-muted-foreground"
+                      >
+                        <th class="py-2 pr-3 font-medium">Prato</th>
+                        <th class="py-2 px-3 font-medium text-right">Custo</th>
+                        <th class="py-2 px-3 font-medium text-right">Margem</th>
+                        <th class="py-2 pl-3 font-medium text-right">A mais/mês</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (p of s.dishes; track p.id) {
+                        <tr class="border-t border-border">
+                          <td class="py-2 pr-3 font-medium">{{ p.name }}</td>
+                          <td class="py-2 px-3 text-right tabular-nums whitespace-nowrap">
+                            {{ fmtBRL(p.costBefore) }} → {{ fmtBRL(p.costAfter) }}
+                          </td>
+                          <td class="py-2 px-3 text-right tabular-nums whitespace-nowrap">
+                            {{ pct(p.marginPctBefore, 1) }} →
+                            <strong>{{ pct(p.marginPctAfter, 1) }}</strong>
+                          </td>
+                          <td class="py-2 pl-3 text-right tabular-nums">
+                            {{ fmtBRL(p.monthlyGain) }}
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              } @else {
+                <p class="text-[13px] text-muted-foreground">
+                  Nenhum prato com ficha técnica usa esses insumos. Monte a ficha no Cardápio para
+                  ver o efeito na margem.
+                </p>
+              }
+            } @else {
+              <app-empty-state
+                icon="calculate"
+                title="Escolha o que simular"
+                description="Marque um ou mais insumos, ou escolha um prato para usar todos os insumos dele."
+              />
+            }
+          </section>
+        </div>
+      }
+
+      <!-- Fornecedores da cidade -->
+      @if (aba() === 'fornecedores') {
+        @if (!d.region) {
+          <div class="m3-card">
+            <app-empty-state
+              icon="location_on"
+              title="Informe a cidade do restaurante"
+              description="A comparação usa os restaurantes da mesma cidade."
+            />
+          </div>
+        } @else if ((fornecedores()?.suppliers ?? []).length === 0) {
+          <div class="m3-card">
+            <app-empty-state
+              icon="storefront"
+              title="Ainda não há fornecedores para comparar"
+              [description]="
+                'Um fornecedor aparece aqui quando pelo menos ' +
+                d.minRestaurants +
+                ' restaurantes de ' +
+                d.region.city +
+                ' registram compras nele. Informe o fornecedor nas suas compras para ajudar.'
+              "
+            />
+          </div>
+        } @else {
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4" data-testid="compras-fornecedores">
+            @for (f of fornecedores()!.suppliers; track f.supplierName) {
+              <article
+                class="m3-card p-5 space-y-3"
+                [class.border-mint]="f.recommended"
+                [class.border]="f.recommended"
+              >
+                <div class="flex items-start justify-between gap-3">
+                  <div>
+                    <h3 class="font-semibold">{{ f.supplierName }}</h3>
+                    <p class="text-[12.5px] text-muted-foreground">
+                      {{ f.restaurants }} restaurantes · {{ f.purchases }}
+                      {{ f.purchases === 1 ? 'compra' : 'compras' }} · frete médio
+                      {{ fmtBRL(f.avgFreight) }}
+                    </p>
+                  </div>
+                  @if (f.recommended) {
+                    <span
+                      class="shrink-0 inline-flex items-center gap-1 rounded-full bg-mint/15 text-mint px-2.5 py-1 text-[12px] font-semibold"
+                      ><app-icon name="verified" [style]="{ fontSize: '16px' }" />Recomendado pelo
+                      Mintly</span
+                    >
+                  }
+                </div>
+                @if (f.items.length > 0) {
+                  <table class="w-full text-sm">
+                    <thead>
+                      <tr
+                        class="text-left text-[12px] uppercase tracking-wide text-muted-foreground"
+                      >
+                        <th class="py-1 pr-3 font-medium">Insumo</th>
+                        <th class="py-1 px-3 font-medium text-right">Com frete</th>
+                        <th class="py-1 pl-3 font-medium text-right">Sem frete</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (it of f.items; track it.name + it.unit) {
+                        <tr class="border-t border-border">
+                          <td class="py-1.5 pr-3">{{ it.name }}</td>
+                          <td class="py-1.5 px-3 text-right tabular-nums whitespace-nowrap">
+                            {{ fmtCusto(it.avgUnitCost, it.unit) }}
+                          </td>
+                          <td
+                            class="py-1.5 pl-3 text-right tabular-nums whitespace-nowrap text-muted-foreground"
+                          >
+                            {{ fmtCusto(it.avgUnitCostNoFreight, it.unit) }}
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                }
+              </article>
+            }
+          </div>
+        }
+      }
+    }
+  } @else if (carregando()) {
+    <div class="m3-card p-10 text-center text-sm text-muted-foreground">Carregando…</div>
+  }
+</div>
+
+<!-- Detalhe do insumo -->
+@if (detalhe(); as p) {
+  <app-modal
+    [title]="p.name"
+    subtitle="O que você pagou nos últimos 180 dias e o preço na sua cidade."
+    size="lg"
+    [hasFooter]="false"
+    (closed)="detalhe.set(null)"
+  >
+    <div class="space-y-5" data-testid="compras-detalhe">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="rounded-xl border border-border p-3">
+          <div class="text-[12px] text-muted-foreground">Médio com frete</div>
+          <div class="font-semibold tabular-nums">{{ fmtCusto(p.avgUnitCost, p.unit) }}</div>
+        </div>
+        <div class="rounded-xl border border-border p-3">
+          <div class="text-[12px] text-muted-foreground">Médio sem frete</div>
+          <div class="font-semibold tabular-nums">
+            {{ fmtCusto(p.avgUnitCostNoFreight, p.unit) }}
+          </div>
+        </div>
+        <div class="rounded-xl border border-border p-3">
+          <div class="text-[12px] text-muted-foreground">Menor</div>
+          <div class="font-semibold tabular-nums">{{ fmtCusto(p.minUnitCost, p.unit) }}</div>
+        </div>
+        <div class="rounded-xl border border-border p-3">
+          <div class="text-[12px] text-muted-foreground">Maior</div>
+          <div class="font-semibold tabular-nums">{{ fmtCusto(p.maxUnitCost, p.unit) }}</div>
+        </div>
+      </div>
+
+      <section class="space-y-2">
+        <h4 class="text-sm font-semibold">Por fornecedor</h4>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="text-left text-[12px] uppercase tracking-wide text-muted-foreground">
+                <th class="py-1 pr-3 font-medium">Fornecedor</th>
+                <th class="py-1 px-3 font-medium text-right">Compras</th>
+                <th class="py-1 px-3 font-medium text-right">Com frete</th>
+                <th class="py-1 pl-3 font-medium text-right">Sem frete</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (s of p.bySupplier; track s.supplierName) {
+                <tr class="border-t border-border">
+                  <td class="py-1.5 pr-3">
+                    {{ s.supplierName }}
+                    @if (s.recommended) {
+                      <span class="text-[12px] text-mint font-medium"
+                        >· recomendado pelo Mintly</span
+                      >
+                    }
+                  </td>
+                  <td class="py-1.5 px-3 text-right tabular-nums">{{ s.purchases }}</td>
+                  <td class="py-1.5 px-3 text-right tabular-nums whitespace-nowrap">
+                    {{ fmtCusto(s.avgUnitCost, p.unit) }}
+                  </td>
+                  <td
+                    class="py-1.5 pl-3 text-right tabular-nums whitespace-nowrap text-muted-foreground"
+                  >
+                    {{ fmtCusto(s.avgUnitCostNoFreight, p.unit) }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="space-y-2">
+        <h4 class="text-sm font-semibold">
+          Na sua cidade
+          @if (p.region; as r) {
+            <span class="font-normal text-muted-foreground">({{ r.city }} – {{ r.uf }})</span>
+          }
+        </h4>
+        @if (!p.region) {
+          <p class="text-[13px] text-muted-foreground">
+            Informe a cidade do restaurante para comparar.
+          </p>
+        } @else if (p.regionPrices.length === 0) {
+          <p class="text-[13px] text-muted-foreground" data-testid="compras-detalhe-sem-regiao">
+            Ainda não há fornecedores deste insumo com 3 ou mais restaurantes da cidade.
+          </p>
+        } @else {
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm" data-testid="compras-detalhe-regiao">
+              <thead>
+                <tr class="text-left text-[12px] uppercase tracking-wide text-muted-foreground">
+                  <th class="py-1 pr-3 font-medium">Fornecedor</th>
+                  <th class="py-1 px-3 font-medium text-right">Restaurantes</th>
+                  <th class="py-1 px-3 font-medium text-right">Com frete</th>
+                  <th class="py-1 pl-3 font-medium text-right">Frete</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (r of p.regionPrices; track r.supplierName) {
+                  <tr class="border-t border-border">
+                    <td class="py-1.5 pr-3">
+                      {{ r.supplierName }}
+                      @if (r.recommended) {
+                        <span class="text-[12px] text-mint font-medium"
+                          >· recomendado pelo Mintly</span
+                        >
+                      }
+                    </td>
+                    <td class="py-1.5 px-3 text-right tabular-nums">{{ r.restaurants }}</td>
+                    <td class="py-1.5 px-3 text-right tabular-nums whitespace-nowrap">
+                      {{ fmtCusto(r.avgUnitCost, p.unit) }}
+                    </td>
+                    <td
+                      class="py-1.5 pl-3 text-right tabular-nums whitespace-nowrap text-muted-foreground"
+                    >
+                      {{ fmtCusto(r.avgFreightPerUnit, p.unit) }}
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+
+      <section class="space-y-2">
+        <h4 class="text-sm font-semibold">Últimas compras</h4>
+        <ul class="divide-y divide-border text-sm">
+          @for (l of p.lines; track l.purchaseId + l.date) {
+            <li class="py-1.5 flex flex-wrap items-baseline justify-between gap-2">
+              <span>
+                {{ data(l.date) }} · {{ l.supplierName ?? 'Sem fornecedor' }} ·
+                {{ fmtQtd(l.qtyBase, p.unit) }}
+              </span>
+              <span class="tabular-nums whitespace-nowrap">
+                {{ fmtCusto(l.unitCost, p.unit) }}
+                @if (l.extraCost > 0) {
+                  <span class="text-[12px] text-muted-foreground"
+                    >({{ fmtCusto(l.unitCostNoFreight, p.unit) }} sem frete)</span
+                  >
+                }
+              </span>
+            </li>
+          }
+        </ul>
+      </section>
+    </div>
+  </app-modal>
+}

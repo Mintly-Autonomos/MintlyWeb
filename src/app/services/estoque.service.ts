@@ -3,6 +3,9 @@ import { Router } from '@angular/router';
 import type {
   Headers,
   PantryReport,
+  RegionSuppliersReport,
+  SmartPurchasesReport,
+  StockItemPrices,
   StockAdjustmentRequest,
   StockAlerts,
   StockItem,
@@ -154,6 +157,27 @@ export class EstoqueService {
   async despensa(month?: string): Promise<PantryReport> {
     const r = await this.call((h) => this.stock.pantry(h, month));
     if (!r.payload) throw new Error('Resposta vazia ao carregar a Despensa.');
+    return r.payload;
+  }
+
+  /** Compras inteligentes (fase 2, parte 5): gasto de 30 dias por insumo e o melhor preço da cidade. */
+  async comprasInteligentes(): Promise<SmartPurchasesReport> {
+    const r = await this.call((h) => this.stock.smartPurchases(h));
+    if (!r.payload) throw new Error('Resposta vazia ao carregar as compras inteligentes.');
+    return r.payload;
+  }
+
+  /** Quanto foi pago por um insumo: histórico, por fornecedor e o mesmo insumo na cidade. */
+  async precosDoInsumo(id: string): Promise<StockItemPrices> {
+    const r = await this.call((h) => this.stock.itemPrices(id, h));
+    if (!r.payload) throw new Error('Resposta vazia ao carregar os preços do insumo.');
+    return r.payload;
+  }
+
+  /** Fornecedores da cidade, anônimos (3 restaurantes ou mais). */
+  async fornecedoresDaRegiao(): Promise<RegionSuppliersReport> {
+    const r = await this.call((h) => this.stock.regionSuppliers(h));
+    if (!r.payload) throw new Error('Resposta vazia ao carregar os fornecedores da cidade.');
     return r.payload;
   }
 }
