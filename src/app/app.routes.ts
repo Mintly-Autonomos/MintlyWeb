@@ -4,6 +4,7 @@ import { subscriptionGuard } from './guards/subscription.guard';
 import { onboardingGuard } from './guards/onboarding.guard';
 import { plataformaGuard, plataformaGuestGuard } from './guards/plataforma.guard';
 import { contabilidadeGuard, contabilidadeGuestGuard } from './guards/contabilidade.guard';
+import { pedidosGuard, pedidosGuestGuard } from './guards/pedidos.guard';
 import { environment } from '../environments/environment';
 
 export const routes: Routes = [
@@ -175,6 +176,21 @@ export const routes: Routes = [
       import('./pages/contabilidade/contabilidade-painel.component').then(
         (m) => m.ContabilidadePainelComponent,
       ),
+  },
+  // Aparelhos de pedidos (fase 2, parte 8a): mesa, garçom, cozinha e caixa. Sessão própria (código + PIN).
+  {
+    path: 'pedidos/entrar',
+    title: 'Pedidos',
+    canActivate: [pedidosGuestGuard],
+    loadComponent: () =>
+      import('./pages/pedidos/pedidos-login.component').then((m) => m.PedidosLoginComponent),
+  },
+  {
+    path: 'pedidos',
+    title: 'Pedidos',
+    canActivate: [pedidosGuard],
+    loadComponent: () =>
+      import('./pages/pedidos/pedidos.component').then((m) => m.PedidosComponent),
   },
   // Assinatura: exige login, mas NÃO a assinatura (é por aqui que quem não tem assina).
   {

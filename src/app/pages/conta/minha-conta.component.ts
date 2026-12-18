@@ -30,6 +30,7 @@ import { ModalComponent } from '../../shared/modal.component';
 import { ToastService } from '../../shared/toast.service';
 import { ExportacaoService } from '../../services/exportacao.service';
 import { ContaContabilidadeComponent } from './conta-contabilidade.component';
+import { ContaPedidosComponent } from './conta-pedidos.component';
 import { apiErrorInfo } from '../../shared/api-error';
 import { apiErrorMessage, isNoResponseError } from '../../shared/api-error-message';
 
@@ -80,6 +81,7 @@ import { localISOMonth } from '../../shared/format';
     ToggleComponent,
     IconComponent,
     ContaContabilidadeComponent,
+    ContaPedidosComponent,
   ],
   templateUrl: './minha-conta.component.html',
 })

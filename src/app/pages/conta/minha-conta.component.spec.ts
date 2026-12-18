@@ -7,6 +7,9 @@ import { ContaDados, ContaService, Membro } from '../../services/conta.service';
 import { ToastService } from '../../shared/toast.service';
 import { ExportacaoService } from '../../services/exportacao.service';
 import { ContaContabilidadeService } from '../../services/conta-contabilidade.service';
+import { ContaPedidosService } from '../../services/conta-pedidos.service';
+import { ContasService } from '../../services/contas.service';
+import { CategoriasService } from '../../services/categorias.service';
 
 const dono: ContaDados = {
   nome: 'Davi Lee',
@@ -124,6 +127,20 @@ describe('MinhaContaComponent', () => {
         { provide: ToastService, useValue: toast },
         { provide: ExportacaoService, useValue: exportacao },
         { provide: ContaContabilidadeService, useValue: contabilidade },
+        {
+          provide: ContaPedidosService,
+          useValue: {
+            ver: vi.fn(() => Promise.resolve({ code: 'RST-ABC234', accesses: [], settings: null })),
+          },
+        },
+        {
+          provide: ContasService,
+          useValue: { accounts: signal([{ id: 'c1' }]), refresh: vi.fn() },
+        },
+        {
+          provide: CategoriasService,
+          useValue: { categories: signal([{ id: 'k1' }]), refresh: vi.fn() },
+        },
       ],
     });
     const fixture = TestBed.createComponent(MinhaContaComponent);
