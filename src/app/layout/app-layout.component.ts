@@ -327,7 +327,10 @@ export const ehTelaDeRelatorio = (url: string): boolean =>
                               <div class="text-[13px] font-semibold leading-snug">
                                 {{ n.title }}
                               </div>
-                              <p class="text-[12px] text-muted-foreground mt-0.5 leading-relaxed">
+                              <p
+                                class="text-[12px] text-muted-foreground mt-0.5 leading-relaxed"
+                                [class.whitespace-pre-line]="n.kind === 'announcement'"
+                              >
                                 {{ n.description }}
                               </p>
                               <div class="mt-2 flex items-center gap-2">
@@ -338,13 +341,15 @@ export const ehTelaDeRelatorio = (url: string): boolean =>
                                 >
                                   {{ n.actionLabel }}
                                 </button>
-                                <button
-                                  type="button"
-                                  (click)="dismissNotification(n)"
-                                  class="h-7 px-2.5 rounded-lg text-[11.5px] font-medium text-muted-foreground hover:bg-muted cursor-pointer"
-                                >
-                                  {{ n.dismissLabel }}
-                                </button>
+                                @if (n.dismissLabel) {
+                                  <button
+                                    type="button"
+                                    (click)="dismissNotification(n)"
+                                    class="h-7 px-2.5 rounded-lg text-[11.5px] font-medium text-muted-foreground hover:bg-muted cursor-pointer"
+                                  >
+                                    {{ n.dismissLabel }}
+                                  </button>
+                                }
                               </div>
                             </div>
                           </div>
@@ -615,12 +620,22 @@ export class AppLayoutComponent implements OnInit {
         return 'event_busy';
       case 'mei':
         return 'account_balance';
+      case 'announcement':
+        return 'campaign';
       default:
         return 'sell';
     }
   }
 
-  goToNotification(n: AppNotification): void {
+  async goToNotification(n: AppNotification): Promise<void> {
+    if (n.kind === 'announcement') {
+      try {
+        await this.notifications.markAnnouncementRead(n);
+      } catch {
+        this.toast.error('Não foi possível marcar como lido agora. Tente novamente.');
+      }
+      return;
+    }
     this.notificationsOpen.set(false);
     this.router.navigate([n.actionRoute], { queryParams: n.actionQueryParams });
   }

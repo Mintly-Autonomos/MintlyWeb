@@ -33,6 +33,15 @@ import { maskEmail } from '../../shared/mask-email';
             Agora é só entrar com seu e-mail e a senha que você acabou de criar.
           </app-alert>
         }
+        @if (auth.suspenso(); as aviso) {
+          <div
+            role="alert"
+            data-testid="login-suspenso"
+            class="p-3.5 rounded-xl border bg-error/10 border-error/20 text-[13px] text-foreground/80"
+          >
+            {{ aviso }}
+          </div>
+        }
         @if (error()) {
           <div
             role="alert"
@@ -186,7 +195,7 @@ import { maskEmail } from '../../shared/mask-email';
 })
 export class LoginComponent {
   protected router = inject(Router);
-  private auth = inject(AuthService);
+  protected auth = inject(AuthService);
   /** Chegou da redefinição de senha (`?reset=ok`). */
   protected resetOk = inject(ActivatedRoute).snapshot.queryParamMap.get('reset') === 'ok';
   /** Chegou do convite de funcionário (`?convite=ok&email=...`): o e-mail já vem preenchido. */
@@ -237,12 +246,20 @@ export class LoginComponent {
     try {
       // Conta lembrada continua lembrada: "manter conectado" segue ligado.
       await this.auth.login(email, this.password, conta ? true : this.remember);
+      this.auth.suspenso.set(null);
       // Sessão que acabou sem a pessoa pedir: volta para a tela em que ela estava.
       this.router.navigateByUrl(this.auth.consumeReturnUrl() ?? '/');
     } catch (err) {
       // 429: a conta foi bloqueada por excesso de tentativas (a API pausa o acesso por alguns minutos).
       if (apiErrorInfo(err).status === 429) {
         this.router.navigate(['/auth/bloqueado']);
+        return;
+      }
+      // 403: conta inativa ou restaurante banido pelo Mintly — a API explica o motivo.
+      if (apiErrorInfo(err).status === 403) {
+        this.error.set(
+          apiErrorInfo(err).message ?? 'Seu acesso está bloqueado. Fale com o dono do restaurante.',
+        );
         return;
       }
       this.error.set('Não conseguimos entrar com esses dados. Verifique e tente novamente.');

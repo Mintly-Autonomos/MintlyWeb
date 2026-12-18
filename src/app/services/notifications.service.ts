@@ -1,4 +1,8 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
+import type { Headers, UserNotification } from 'mintly-lib';
+import { environment } from '../../environments/environment';
+import { MintlyClientService } from './mintly-client.service';
+import { apiErrorInfo } from '../shared/api-error';
 import { AuthService } from './auth.service';
 import { CardapioService, PratoAlerta } from './cardapio.service';
 import { FluxoCaixaService } from './fluxo-caixa.service';
@@ -16,9 +20,10 @@ const DISMISSED_KEY = 'mintly-sub-notice-dismissed';
 export interface AppNotification {
   /**
    * 'price': aviso de preço parado; 'subscription': a assinatura está para vencer; 'overview': há itens em
-   * "O que fazer primeiro"; 'overdue': contas a pagar vencidas; 'mei': faturamento do ano perto do teto do MEI.
+   * "O que fazer primeiro"; 'overdue': contas a pagar vencidas; 'mei': faturamento do ano perto do teto do MEI;
+   * 'announcement': comunicado do Mintly (fase 2, parte 6), some quando a pessoa marca como lido.
    */
-  kind: 'price' | 'subscription' | 'overview' | 'overdue' | 'mei';
+  kind: 'price' | 'subscription' | 'overview' | 'overdue' | 'mei' | 'announcement';
   /** Id do prato — o aviso existe enquanto o preço não for revisado. */
   id: string;
   title: string;
@@ -41,6 +46,10 @@ export class NotificationsService {
   private auth = inject(AuthService);
   private restaurante = inject(RestauranteService);
   private fluxo = inject(FluxoCaixaService);
+  private notificationClient = inject(MintlyClientService).client.notificationClient;
+
+  /** Comunicados do Mintly ainda não lidos por esta pessoa. */
+  private comunicados = signal<UserNotification[]>([]);
 
   /** Contas a pagar vencidas hoje (do Fluxo de caixa). null = nada vencido ou não deu para consultar. */
   private vencidos = signal<{ count: number; payable: number } | null>(null);
@@ -56,6 +65,7 @@ export class NotificationsService {
   private overviewDispensado = signal(false);
 
   readonly notifications = computed<AppNotification[]>(() => [
+    ...this.comunicados().map((c) => this.toAnnouncement(c)),
     ...this.overdueNotice(),
     ...this.meiNotice(),
     ...this.overviewNotice(),
@@ -216,9 +226,62 @@ export class NotificationsService {
     };
   }
 
+  private toAnnouncement(c: UserNotification): AppNotification {
+    return {
+      kind: 'announcement',
+      id: c.id,
+      title: c.title,
+      description: c.body,
+      itemName: c.title,
+      actionLabel: 'Marcar como lido',
+      actionRoute: '',
+      actionQueryParams: {},
+      dismissLabel: '',
+    };
+  }
+
+  /** Chamada autenticada; em 401 renova 1x. Comunicados são um extra: erro aqui só esconde a lista. */
+  private async authed<T>(fn: (headers: Headers) => Promise<T>): Promise<T> {
+    const headers = (): Headers => ({
+      env: environment.mintlyEnv,
+      authorization: `Bearer ${this.auth.getAccessToken()}`,
+    });
+    try {
+      return await fn(headers());
+    } catch (err) {
+      if (this.auth.onApiError(err)) throw err;
+      if (apiErrorInfo(err).status === 401 && (await this.auth.refresh()))
+        return await fn(headers());
+      throw err;
+    }
+  }
+
+  private async refreshComunicados(): Promise<void> {
+    if (environment.useMocks) return;
+    try {
+      const res = await this.authed((h) => this.notificationClient.list(h));
+      this.comunicados.set((res.payload ?? []).filter((c) => !c.read));
+    } catch {
+      this.comunicados.set([]);
+    }
+  }
+
+  /** "Marcar como lido": some na hora; se a API recusar, volta. */
+  async markAnnouncementRead(n: AppNotification): Promise<void> {
+    const antes = this.comunicados();
+    this.comunicados.set(antes.filter((c) => c.id !== n.id));
+    try {
+      await this.authed((h) => this.notificationClient.markRead(n.id, h));
+    } catch (err) {
+      this.comunicados.set(antes);
+      throw err;
+    }
+  }
+
   async refresh(): Promise<void> {
     // E.3: o perfil Operação não muda o cardápio nem vê o Fluxo de caixa: esses avisos não são para ele.
     await Promise.all([
+      this.refreshComunicados(),
       this.auth.podeMudarCadastros() ? this.cardapio.refreshAlertas() : Promise.resolve(),
       this.auth.podeVerRelatorios() ? this.refreshVencidos() : Promise.resolve(),
       // O teto do MEI vem do perfil do restaurante: busca o atual sempre (problemas 23/11, item 25: um perfil
