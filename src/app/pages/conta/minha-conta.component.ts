@@ -30,6 +30,7 @@ import { ToastService } from '../../shared/toast.service';
 import { ExportacaoService } from '../../services/exportacao.service';
 import { ContaContabilidadeComponent } from './conta-contabilidade.component';
 import { ContaAberturaComponent } from './conta-abertura.component';
+import { ContaPedidosComponent } from './conta-pedidos.component';
 import { apiErrorInfo } from '../../shared/api-error';
 import { apiErrorMessage, isNoResponseError } from '../../shared/api-error-message';
 
@@ -78,6 +79,7 @@ type Secao =
     IconComponent,
     ContaContabilidadeComponent,
     ContaAberturaComponent,
+    ContaPedidosComponent,
   ],
   templateUrl: './minha-conta.component.html',
 })
